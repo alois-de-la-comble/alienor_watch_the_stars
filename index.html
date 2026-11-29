@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="utf-8">
+<title>Quelle heure est-il ?</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap">
+<style>
+/* Mise en page : le choix du jour en haut, l'horloge à gauche, la journée (heure digitale + scène) à droite, la frise des moments en bas. */
+:root{
+  --bg:#EDF2FA; --surface:#FFFFFF; --ink:#1D2742; --muted:#5A6785; --line:#D3DBEA;
+  --hour:#D6372A; --hour-soft:#FBE3DF;
+  --minute:#1766C9; --minute-soft:#E1EDFB;
+  --on-accent:#FFFFFF;
+  --face:#FFFFFF;
+  --act-s:88%; --act-l:89%; --act-l-on:80%;
+  --font:"Fredoka","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11172A; --surface:#1A2238; --ink:#EEF2FB; --muted:#9BA8C4; --line:#2D3857;
+    --hour:#FF8370; --hour-soft:#3B2024;
+    --minute:#6AB4FF; --minute-soft:#172B4D;
+    --on-accent:#11172A;
+    --face:#1A2238;
+    --act-s:40%; --act-l:22%; --act-l-on:36%;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11172A; --surface:#1A2238; --ink:#EEF2FB; --muted:#9BA8C4; --line:#2D3857;
+  --hour:#FF8370; --hour-soft:#3B2024;
+  --minute:#6AB4FF; --minute-soft:#172B4D;
+  --on-accent:#11172A;
+  --face:#1A2238;
+  --act-s:40%; --act-l:22%; --act-l-on:36%;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--ink); font-family:var(--font); font-size:16px;
+  padding-block:18px 28px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+}
+button{font-family:inherit; color:inherit; cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink); outline-offset:2px}
+.h{color:var(--hour)} .m{color:var(--minute)}
+
+.app{
+  max-width:1120px; margin:0 auto; display:grid; gap:18px 28px;
+  grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
+  grid-template-areas:"top top" "days days" "clock day" "line line";
+  align-items:start;
+}
+.top{grid-area:top; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px}
+.top h1{margin:0; font-size:clamp(22px,3vw,30px); font-weight:600; text-wrap:balance}
+.actions{display:flex; gap:8px; flex-wrap:wrap}
+.pill{
+  border:2px solid var(--line); background:var(--surface); border-radius:999px;
+  padding:8px 16px; font-size:16px; font-weight:500; display:inline-flex; align-items:center; gap:8px;
+}
+.pill:hover{border-color:var(--muted)}
+
+/* ---------- Jour de la semaine ---------- */
+.days{grid-area:days; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 16px}
+.days .seg button{flex-direction:column; gap:0; padding:6px 10px; min-width:48px; font-size:15px}
+.days .seg .de{font-size:19px; line-height:1.25}
+.day-note{margin:0; font-size:20px; font-weight:600}
+.day-note span{color:var(--muted); font-weight:500}
+
+/* ---------- Horloge ---------- */
+.clock-col{grid-area:clock; display:grid; gap:14px; justify-items:center}
+#dial{width:100%; max-width:540px; display:block; -webkit-user-select:none; user-select:none}
+#dial text{font-family:var(--font); text-anchor:middle; dominant-baseline:central; pointer-events:none}
+.rim{fill:var(--surface); stroke:var(--ink); stroke-width:5}
+#dial[data-mode="minute"] .rim{fill:var(--minute-soft)}
+.face{fill:var(--face)}
+.face-edge{fill:none; stroke:var(--ink); stroke-width:2; opacity:.35}
+#sectors path, #sectors circle{stroke:var(--face); stroke-width:2}
+#dial.plain #sectors{display:none}
+#dial.plain .rim{fill:var(--surface)}
+[hidden]{display:none !important}
+.quiet{
+  border:0; background:transparent; color:var(--muted); font-size:13px; font-weight:500;
+  display:inline-flex; align-items:center; gap:7px; padding:4px 8px; border-radius:999px;
+}
+.quiet .sw{width:26px; height:14px; border-radius:999px; background:var(--line); position:relative; transition:background .15s}
+.quiet .sw::after{content:""; position:absolute; top:2px; left:2px; width:10px; height:10px; border-radius:50%; background:var(--surface); transition:transform .15s}
+.quiet[aria-checked="true"] .sw{background:var(--muted)}
+.quiet[aria-checked="true"] .sw::after{transform:translateX(12px)}
+.tick{stroke:var(--minute); stroke-width:2; stroke-linecap:round; opacity:.6}
+.tick.big{stroke-width:4; opacity:1}
+.hnum{font-size:36px; font-weight:600; fill:var(--hour)}
+.h24{font-size:22px; font-weight:600; fill:var(--hour); opacity:0; transition:opacity .25s}
+#dial.pm .h24{opacity:1}
+.mnum{font-size:22px; font-weight:600; fill:var(--minute)}
+.hand{cursor:grab; outline:none}
+.hand:active{cursor:grabbing}
+.hand .hit{stroke:transparent; stroke-width:48; stroke-linecap:round; pointer-events:stroke; touch-action:none}
+.hand .stick{stroke-linecap:round; pointer-events:none}
+.hand .knob{stroke:var(--face); stroke-width:3; touch-action:none}
+.hand.hour .stick{stroke:var(--hour); stroke-width:13}
+.hand.hour .knob{fill:var(--hour)}
+.hand.minute .stick{stroke:var(--minute); stroke-width:7}
+.hand.minute .knob{fill:var(--minute)}
+.hand:focus-visible .knob{stroke:var(--ink); stroke-width:5}
+.cap{fill:var(--ink)}
+.cap-dot{fill:var(--face)}
+
+.controls{display:flex; flex-wrap:wrap; gap:10px; justify-content:center}
+.seg{display:inline-flex; gap:4px; padding:4px; background:var(--surface); border:2px solid var(--line); border-radius:999px}
+.seg button{
+  border:0; background:transparent; border-radius:999px; padding:8px 14px;
+  font-size:16px; font-weight:500; display:inline-flex; align-items:center; gap:7px;
+}
+.seg button svg{width:22px; height:22px; flex:none}
+.seg button[aria-pressed="true"]{background:var(--ink); color:var(--bg)}
+#modeHour[aria-pressed="true"]{background:var(--hour); color:var(--on-accent)}
+#modeMin[aria-pressed="true"]{background:var(--minute); color:var(--on-accent)}
+
+/* ---------- Colonne journée ---------- */
+.day-col{grid-area:day; display:grid; gap:14px; min-width:0}
+.digital-wrap{display:grid; justify-items:center; gap:6px}
+.digital{
+  display:inline-flex; align-items:center; gap:4px;
+  background:var(--surface); border:2px solid var(--line); border-radius:26px; padding:10px 20px;
+}
+.unit{display:grid; justify-items:center; gap:4px}
+.unit.hour{color:var(--hour)} .unit.minute{color:var(--minute)}
+.unit output{
+  font-size:clamp(56px,8.5vw,84px); line-height:1; font-weight:600;
+  font-variant-numeric:tabular-nums; min-width:2.3ch; text-align:center;
+}
+.step{width:64px; height:30px; border:0; border-radius:12px; display:grid; place-items:center}
+.unit.hour .step{background:var(--hour-soft)} .unit.minute .step{background:var(--minute-soft)}
+.step svg{width:18px; height:18px}
+.colon{font-size:clamp(48px,7vw,72px); font-weight:600; color:var(--muted); line-height:1; padding-bottom:.08em}
+.spoken{margin:0; font-size:20px; font-weight:500; color:var(--muted)}
+.spoken b{font-weight:600}
+
+.scene{
+  margin:0; border-radius:24px; overflow:hidden; border:2px solid var(--line); background:var(--surface);
+}
+.scene svg{display:block; width:100%; height:auto}
+.scene figcaption{
+  display:flex; align-items:center; gap:12px; padding:12px 16px;
+  background:hsl(var(--hue,48) var(--act-s) var(--act-l));
+}
+.cap-icon{font-size:30px; line-height:1}
+.cap-label{font-size:22px; font-weight:600; flex:1; min-width:0; text-wrap:balance}
+.cap-time{font-size:18px; font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums}
+.cap-time .arrow{color:var(--muted); margin:0 4px}
+
+/* ---------- Frise ---------- */
+.timeline{grid-area:line}
+.chips{list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px; justify-content:center}
+.chip{
+  width:62px; padding:8px 0 6px; border-radius:18px; border:3px solid transparent;
+  background:hsl(var(--hue) var(--act-s) var(--act-l)); display:grid; justify-items:center; gap:2px;
+  transition:transform .15s;
+}
+.chip .e{font-size:26px; line-height:1.1}
+.chip .tm{font-size:14px; font-weight:600; font-variant-numeric:tabular-nums}
+.chip[aria-current="true"]{border-color:var(--ink); background:hsl(var(--hue) var(--act-s) var(--act-l-on)); transform:translateY(-4px)}
+
+/* ---------- Animations de la scène ---------- */
+@keyframes bob{50%{transform:translateY(-1.6px)}}
+@keyframes zzz{0%{transform:translateY(4px); opacity:.3} 50%{opacity:1} 100%{transform:translateY(-6px); opacity:.3}}
+@keyframes pop{from{opacity:.35}}
+.bob{animation:bob 2.6s ease-in-out infinite}
+.zzz{animation:zzz 3s ease-in-out infinite}
+#scene.swap{animation:pop .25s ease-out}
+@media (prefers-reduced-motion: reduce){ .bob,.zzz,#scene.swap{animation:none} .chip{transition:none} }
+
+@media (max-width:820px){
+  .app{grid-template-columns:minmax(0,1fr); grid-template-areas:"top" "days" "clock" "day" "line"}
+  .chip{width:58px}
+}
+@media (max-width:440px){
+  .days .seg{gap:2px; padding:3px}
+  .days .seg button{min-width:0; padding:5px 7px; font-size:14px}
+}
+</style>
+
+<main class="app">
+  <header class="top">
+    <h1>Quelle heure est-il ?</h1>
+    <div class="actions">
+      <button class="pill" id="play" type="button" aria-pressed="false"><span id="playIcon" aria-hidden="true">▶</span><span id="playText">La journée</span></button>
+      <button class="pill" id="now" type="button"><span aria-hidden="true">🕒</span>Maintenant</button>
+    </div>
+  </header>
+
+  <section class="days" aria-label="Jour de la semaine">
+    <div class="seg" id="daySeg" role="group" aria-label="Choisir le jour"></div>
+    <p class="day-note" id="dayNote" aria-live="polite"></p>
+  </section>
+
+  <section class="clock-col" aria-label="Horloge à aiguilles">
+    <svg id="dial" viewBox="-250 -250 500 500" data-mode="hour"></svg>
+    <div class="controls">
+      <div class="seg" id="modeSeg" role="group" aria-label="Aiguille suivie par le fond de l'horloge">
+        <button id="modeHour" type="button" aria-pressed="true">
+          <svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11 L15 7.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>
+          Heures
+        </button>
+        <button id="modeMin" type="button" aria-pressed="false">
+          <svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11 L11 3.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          Minutes
+        </button>
+      </div>
+      <div class="seg" role="group" aria-label="Moment de la journée">
+        <button id="am" type="button" aria-pressed="true"><span aria-hidden="true">🌅</span>Matin</button>
+        <button id="pm" type="button" aria-pressed="false"><span aria-hidden="true">🌇</span>Après-midi</button>
+      </div>
+    </div>
+    <button class="quiet" id="bgToggle" type="button" role="switch" aria-checked="true"><span class="sw" aria-hidden="true"></span>Planning dans l'horloge</button>
+  </section>
+
+  <section class="day-col" aria-label="Ma journée">
+    <div class="digital-wrap">
+      <div class="digital" role="group" aria-label="Horloge digitale">
+        <div class="unit hour">
+          <button class="step" id="hUp" type="button" aria-label="Une heure de plus"><svg viewBox="0 0 18 18"><path d="M3 12 L9 6 L15 12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <output id="dH">07</output>
+          <button class="step" id="hDown" type="button" aria-label="Une heure de moins"><svg viewBox="0 0 18 18"><path d="M3 6 L9 12 L15 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <span class="colon" aria-hidden="true">:</span>
+        <div class="unit minute">
+          <button class="step" id="mUp" type="button" aria-label="Une minute de plus"><svg viewBox="0 0 18 18"><path d="M3 12 L9 6 L15 12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <output id="dM">20</output>
+          <button class="step" id="mDown" type="button" aria-label="Une minute de moins"><svg viewBox="0 0 18 18"><path d="M3 6 L9 12 L15 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+      </div>
+      <p class="spoken" id="spoken" aria-live="polite"></p>
+    </div>
+
+    <figure class="scene" id="sceneBox">
+      <svg id="scene" viewBox="0 0 400 260" role="img"></svg>
+      <figcaption>
+        <span class="cap-icon" id="capIcon" aria-hidden="true"></span>
+        <span class="cap-label" id="capLabel"></span>
+        <span class="cap-time" id="capTime"></span>
+      </figcaption>
+    </figure>
+  </section>
+
+  <nav class="timeline" aria-label="Les moments de la journée">
+    <ol class="chips" id="chips"></ol>
+  </nav>
+</main>
+
+<script>
+document.documentElement.lang = 'fr';
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, '0');
+const H = (h, m) => h * 60 + m;
+
+/* ================= Les plannings ================= */
+// scene : le dessin à montrer (par défaut, celui qui porte le même nom que l'id) ; arg : une variante du dessin.
+const A = (id, h, m, label, icon, hue, scene, arg) => ({ id, start:H(h, m), label, icon, hue, scene:scene || id, arg });
+
+const matinEcole = () => [
+  A('reveil',  7, 20, 'Réveil',                      '⏰', 48),
+  A('habille', 7, 30, 'Je m’habille',                '👗', 330),
+  A('ptitdej', 7, 45, 'Petit déjeuner',              '🥣', 28),
+  A('pret',    8, 5,  'Chaussures, manteau, casque', '🧥', 160),
+  A('velo',    8, 15, 'À vélo',                      '🚲', 195),
+];
+const retour = () => [
+  A('papa',   18, 0,  'Papa arrive, on rentre', '👨‍👧', 210),
+  A('maison', 18, 20, 'À la maison',            '🏠', 140),
+];
+const soir = (maman = false) => [
+  A('diner',    19, 0,  'Dîner',              '🍲', 38, 'diner', maman ? 'maman' : undefined),
+  A('dents',    19, 40, 'Dents et pyjama',    '🪥', 185),
+  A('histoire', 20, 0,  'Histoire',           '📖', 305),
+  A('lecture',  20, 15, 'Je lis toute seule', '📚', 262),
+  A('dodo',     20, 30, 'Dodo',               '🌙', 238),
+];
+const leveWeekend = () => [
+  A('leve',    8, 0,  'Réveil, je m’habille', '👗', 330, 'habille'),
+  A('ptitdej', 8, 30, 'Petit déjeuner',       '🥣', 28),
+  A('jeu1',    9, 0,  'Je joue',              '🧸', 120, 'jeu', 'day'),
+];
+const apremWeekend = () => [
+  A('dejM',   12, 0,  'Déjeuner', '🍽️', 18, 'dejMaison'),
+  A('sieste', 13, 30, 'Sieste',   '😴', 225),
+  A('jeu2',   15, 30, 'Je joue',  '🖍️', 140, 'maison', 'day'),
+  A('gouter', 16, 30, 'Goûter',   '🍪', 340),
+  A('jeu3',   17, 0,  'Je joue',  '🧸', 120, 'jeu', 'dusk'),
+];
+
+const PROGS = {
+  ecole: { note:'école', icon:'🏫', place:'ÉCOLE', acts:() => [
+    ...matinEcole(),
+    A('ecole1',   8, 20,  'L’école',   '🏫', 95, 'classe', 'A B C'),
+    A('dej',      11, 30, 'Déjeuner',  '🍽️', 18),
+    A('ecole2',   13, 30, 'La classe', '✏️', 95, 'classe', '1 2 3'),
+    A('garderie', 16, 30, 'Garderie',  '🧸', 280),
+    ...retour(), ...soir(),
+  ]},
+  mercredi: { note:'centre aéré', icon:'🎨', place:'CENTRE AÉRÉ', acts:() => [
+    ...matinEcole(),
+    A('centre1', 8, 20,  'Le centre aéré',      '🎨', 120, 'atelier'),
+    A('dej',     11, 30, 'Déjeuner',            '🍽️', 18),
+    A('centre2', 13, 30, 'Jeux au centre aéré', '⚽', 120, 'dehors'),
+    A('rentre',  17, 0,  'On rentre',           '🚲', 195, 'veloRetour'),
+    A('sage',    17, 15, 'Je dessine sagement', '🖍️', 280, 'maison', 'dusk'),
+    A('papaM',   18, 15, 'Papa a fini de travailler', '👨‍👧', 210, 'papaMaison'),
+    A('maison',  18, 20, 'À la maison',         '🏠', 140),
+    ...soir(),
+  ]},
+  samedi: { note:'les courses', icon:'🛒', place:'', acts:() => [
+    ...leveWeekend(),
+    A('courses', 10, 0,  'Les courses',          '🛒', 175),
+    A('ranger',  11, 30, 'Je range les courses', '🛍️', 55),
+    ...apremWeekend(), ...soir(true),
+  ]},
+  dimanche: { note:'on joue à la maison', icon:'🏡', place:'', acts:() => [
+    ...leveWeekend(), ...apremWeekend(), ...soir(true),
+  ]},
+};
+// index = Date.getDay() : 0 dimanche … 6 samedi
+const DAYS = [
+  { name:'Dimanche', short:'Dim', prog:'dimanche' },
+  { name:'Lundi',    short:'Lun', prog:'ecole' },
+  { name:'Mardi',    short:'Mar', prog:'ecole' },
+  { name:'Mercredi', short:'Mer', prog:'mercredi' },
+  { name:'Jeudi',    short:'Jeu', prog:'ecole' },
+  { name:'Vendredi', short:'Ven', prog:'ecole' },
+  { name:'Samedi',   short:'Sam', prog:'samedi' },
+];
+const WEEK = [1, 2, 3, 4, 5, 6, 0];
+
+let day = 1, progKey = 'ecole', P = PROGS.ecole, ACTS = [], DAY = [];
+function loadDay(d) {
+  day = d; progKey = DAYS[d].prog; P = PROGS[progKey];
+  ACTS = P.acts();
+  ACTS.forEach((a, i) => a.end = ACTS[(i + 1) % ACTS.length].start);
+  const DODO = ACTS[ACTS.length - 1];
+  // Intervalles sur [0, 1440)
+  DAY = [{ act:DODO, from:0, to:ACTS[0].start },
+    ...ACTS.slice(0, -1).map(a => ({ act:a, from:a.start, to:a.end })),
+    { act:DODO, from:DODO.start, to:1440 }];
+  sectorKey = ''; sceneKey = '';
+  buildChips();
+}
+const actAt = t => DAY.find(s => t >= s.from && t < s.to).act;
+const segmentsIn = (a, b) => DAY.filter(s => s.to > a && s.from < b)
+  .map(s => ({ act:s.act, from:Math.max(s.from, a), to:Math.min(s.to, b) }));
+const hm = t => `<b class="h">${Math.floor(t / 60)}</b>:<b class="m">${pad(t % 60)}</b>`;
+
+/* ================= État ================= */
+let t = H(7, 20);        // minutes depuis minuit
+let mode = 'hour';       // 'hour' : le fond montre la demi-journée — 'minute' : l'heure en cours
+let playing = null;
+let sectorKey = '', sceneKey = '';
+let plain = false;       // true : fond uni, sans le planning dans l'horloge
+try { plain = localStorage.getItem('horloge-fond') === 'uni'; } catch (e) {}
+
+/* ================= Cadran ================= */
+const dial = $('#dial');
+const pol = (r, deg) => { const a = deg * Math.PI / 180; return [+(r * Math.sin(a)).toFixed(2), +(-r * Math.cos(a)).toFixed(2)]; };
+const EMO = 'font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif"';
+const em = (e, x, y, size = 24) => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" ${EMO}>${e}</text>`;
+
+(function buildDial() {
+  let s = `<circle class="rim" r="245"/><circle class="face" r="196"/><g id="sectors"></g><circle class="face-edge" r="196"/>`;
+  for (let i = 0; i < 60; i++) {
+    const big = i % 5 === 0;
+    s += `<line class="tick${big ? ' big' : ''}" y1="-199" y2="${big ? -210 : -205}" transform="rotate(${i * 6})"/>`;
+  }
+  for (let i = 0; i < 12; i++) {
+    const [mx, my] = pol(227, i * 30), [hx, hy] = pol(167, i * 30), [ix, iy] = pol(131, i * 30);
+    s += `<text class="mnum" x="${mx}" y="${my}">${i * 5}</text>`;
+    s += `<text class="hnum" x="${hx}" y="${hy}">${i === 0 ? 12 : i}</text>`;
+    if (i > 0) s += `<text class="h24" x="${ix}" y="${iy}">${12 + i}</text>`;
+  }
+  s += `<g id="hHand" class="hand hour" tabindex="0" role="slider" aria-label="Petite aiguille : les heures">
+          <line class="hit" y1="0" y2="-108"/><line class="stick" y1="22" y2="-96"/><circle class="knob" cy="-96" r="11.5"/>
+        </g>
+        <g id="mHand" class="hand minute" tabindex="0" role="slider" aria-label="Grande aiguille : les minutes">
+          <line class="hit" y1="0" y2="-196"/><line class="stick" y1="26" y2="-186"/><circle class="knob" cy="-186" r="10"/>
+        </g>
+        <circle class="cap" r="13"/><circle class="cap-dot" r="4"/>`;
+  dial.innerHTML = s;
+})();
+const sectorsG = $('#sectors'), hHand = $('#hHand'), mHand = $('#mHand');
+
+function drawSectors() {
+  const cur = actAt(t);
+  const [a, b] = mode === 'hour' ? (t >= 720 ? [720, 1440] : [0, 720]) : [Math.floor(t / 60) * 60, Math.floor(t / 60) * 60 + 60];
+  const key = progKey + mode + a + cur.id;
+  if (key === sectorKey) return;
+  sectorKey = key;
+  const segs = segmentsIn(a, b);
+  let shapes = '', icons = '';
+  for (const g of segs) {
+    const a0 = (g.from - a) / (b - a) * 360, a1 = (g.to - a) / (b - a) * 360, span = a1 - a0;
+    const fill = `fill:hsl(${g.act.hue} var(--act-s) var(${g.act === cur ? '--act-l-on' : '--act-l'}))`;
+    if (span > 359.9) shapes += `<circle r="196" style="${fill}"/>`;
+    else {
+      const [x0, y0] = pol(196, a0), [x1, y1] = pol(196, a1);
+      shapes += `<path d="M0,0 L${x0},${y0} A196,196 0 ${span > 180 ? 1 : 0} 1 ${x1},${y1} Z" style="${fill}"/>`;
+    }
+    if (span >= 14) {
+      const [x, y] = pol(80, span > 359.9 ? 180 : (a0 + a1) / 2);
+      icons += em(g.act.icon, x, y, span >= 24 ? 32 : 24);
+    }
+  }
+  sectorsG.innerHTML = shapes + icons;
+}
+
+/* ================= Rendu ================= */
+function render() {
+  const h = Math.floor(t / 60), m = t % 60, cur = actAt(t);
+  hHand.setAttribute('transform', `rotate(${(t % 720) / 2})`);
+  mHand.setAttribute('transform', `rotate(${m * 6})`);
+  hHand.setAttribute('aria-valuenow', h); hHand.setAttribute('aria-valuemin', 0); hHand.setAttribute('aria-valuemax', 23);
+  hHand.setAttribute('aria-valuetext', `${h} heures`);
+  mHand.setAttribute('aria-valuenow', m); mHand.setAttribute('aria-valuemin', 0); mHand.setAttribute('aria-valuemax', 59);
+  mHand.setAttribute('aria-valuetext', `${m} minutes`);
+  dial.classList.toggle('pm', t >= 720);
+  dial.dataset.mode = mode;
+  dial.classList.toggle('plain', plain);
+  $('#bgToggle').setAttribute('aria-checked', !plain);
+  $('#modeSeg').hidden = plain;
+  $('#dH').textContent = pad(h); $('#dM').textContent = pad(m);
+  $('#spoken').innerHTML = `Il est <b class="h">${h} heure${h > 1 ? 's' : ''}</b>${m ? ` <b class="m">${pad(m)}</b>` : ''}`;
+  $('#am').setAttribute('aria-pressed', t < 720); $('#pm').setAttribute('aria-pressed', t >= 720);
+  $('#modeHour').setAttribute('aria-pressed', mode === 'hour'); $('#modeMin').setAttribute('aria-pressed', mode === 'minute');
+  document.querySelectorAll('#daySeg button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.day === day));
+  $('#dayNote').innerHTML = `${DAYS[day].name} <span>· ${P.note}</span>`;
+  drawSectors();
+  if (progKey + cur.id !== sceneKey) {
+    sceneKey = progKey + cur.id;
+    const sc = $('#scene');
+    sc.innerHTML = SCENES[cur.scene](cur.arg);
+    sc.setAttribute('aria-label', cur.label);
+    sc.classList.remove('swap'); void sc.getBoundingClientRect(); sc.classList.add('swap');
+    $('#sceneBox').style.setProperty('--hue', cur.hue);
+    $('#capIcon').textContent = cur.icon;
+    $('#capLabel').textContent = cur.label;
+    $('#capTime').innerHTML = `${hm(cur.start)}<span class="arrow">→</span>${hm(cur.end)}`;
+    document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-current', c.dataset.id === cur.id));
+  }
+}
+const setT = v => {                     // passer minuit change le jour (dans un sens comme dans l'autre)
+  v = Math.round(v);
+  const shift = Math.floor(v / 1440);
+  if (shift) loadDay(((day + shift) % 7 + 7) % 7);
+  t = ((v % 1440) + 1440) % 1440;
+  render();
+};
+const setMode = v => { mode = v; };
+
+/* ================= Faire tourner les aiguilles ================= */
+function svgPoint(e) {
+  const r = dial.getBoundingClientRect();
+  return { x:(e.clientX - r.left) / r.width * 500 - 250, y:(e.clientY - r.top) / r.height * 500 - 250 };
+}
+const angleOf = p => (Math.atan2(p.x, -p.y) * 180 / Math.PI + 360) % 360;
+function nearHand(p) {
+  const r = Math.hypot(p.x, p.y), ang = angleOf(p);
+  const off = a => { let d = Math.abs(ang - a) % 360; if (d > 180) d = 360 - d; return d * Math.PI / 180 * r; };
+  const nh = r < 122 && off((t % 720) / 2) < 26, nm = r < 208 && off((t % 60) * 6) < 26;
+  if (nh && nm) return r > 110 ? 'minute' : 'hour';
+  return nm ? 'minute' : nh ? 'hour' : null;
+}
+function moveHand(which, p) {
+  const ang = angleOf(p);
+  if (which === 'minute') {
+    let d = (Math.round(ang / 30) * 5) % 60 - t % 60;
+    if (d > 30) d -= 60; if (d < -30) d += 60;
+    setT(t + d);
+  } else {
+    let d = (Math.round(ang * 2 / 5) * 5) % 720 - t % 720;
+    if (d > 360) d -= 720; if (d < -360) d += 720;
+    setT(t + d);
+  }
+}
+let drag = null, swallowClick = false;
+dial.addEventListener('pointerdown', e => {
+  const which = nearHand(svgPoint(e));
+  if (!which) return;
+  e.preventDefault(); stopPlay();
+  drag = which; swallowClick = true; setMode(which);
+  dial.setPointerCapture(e.pointerId);
+  moveHand(which, svgPoint(e));
+});
+dial.addEventListener('pointermove', e => { if (drag) moveHand(drag, svgPoint(e)); });
+const endDrag = () => { drag = null; };
+dial.addEventListener('pointerup', endDrag);
+dial.addEventListener('pointercancel', endDrag);
+dial.addEventListener('click', e => {             // toucher un chiffre : l'aiguille y va
+  if (swallowClick) { swallowClick = false; return; }
+  const p = svgPoint(e), r = Math.hypot(p.x, p.y);
+  if (r > 248 || r < 20) return;
+  stopPlay();
+  const which = r > 196 ? 'minute' : 'hour';
+  setMode(which); moveHand(which, p);
+});
+function handKeys(el, which, step) {
+  el.addEventListener('keydown', e => {
+    const d = { ArrowRight:1, ArrowUp:1, ArrowLeft:-1, ArrowDown:-1 }[e.key];
+    if (!d) return;
+    e.preventDefault(); stopPlay(); setMode(which); setT(t + d * step);
+  });
+}
+handKeys(hHand, 'hour', 60); handKeys(mHand, 'minute', 5);
+
+/* ================= Boutons ================= */
+const bind = (id, fn) => $(id).addEventListener('click', () => { stopPlay(); fn(); render(); });
+bind('#hUp',   () => { setMode('hour');   setT(t + 60); });
+bind('#hDown', () => { setMode('hour');   setT(t - 60); });
+bind('#mUp',   () => { setMode('minute'); setT(t + 1); });
+bind('#mDown', () => { setMode('minute'); setT(t - 1); });
+bind('#am', () => { if (t >= 720) setT(t - 720); });
+bind('#pm', () => { if (t < 720) setT(t + 720); });
+bind('#modeHour', () => setMode('hour'));
+bind('#modeMin',  () => setMode('minute'));
+$('#bgToggle').addEventListener('click', () => {
+  plain = !plain;
+  try { localStorage.setItem('horloge-fond', plain ? 'uni' : 'planning'); } catch (e) {}
+  render();
+});
+bind('#now', () => {
+  const d = new Date();
+  if (d.getDay() !== day) loadDay(d.getDay());
+  setT(d.getHours() * 60 + d.getMinutes());
+});
+function stopPlay() {
+  if (!playing) return;
+  clearInterval(playing); playing = null;
+  $('#play').setAttribute('aria-pressed', 'false'); $('#playIcon').textContent = '▶'; $('#playText').textContent = 'La journée';
+}
+$('#play').addEventListener('click', () => {
+  if (playing) return stopPlay();
+  playing = setInterval(() => setT(t + 1), 45);
+  $('#play').setAttribute('aria-pressed', 'true'); $('#playIcon').textContent = '⏸'; $('#playText').textContent = 'Pause';
+});
+
+/* Choix du jour : on garde l'heure, on change le planning */
+$('#daySeg').innerHTML = WEEK.map(d =>
+  `<button type="button" data-day="${d}" aria-pressed="false" aria-label="${DAYS[d].name}, ${PROGS[DAYS[d].prog].note}">
+     <span class="de" aria-hidden="true">${PROGS[DAYS[d].prog].icon}</span><span aria-hidden="true">${DAYS[d].short}</span></button>`).join('');
+$('#daySeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  stopPlay(); loadDay(+b.dataset.day); render();
+});
+
+/* Frise des moments */
+function buildChips() {
+  $('#chips').innerHTML = ACTS.map(a =>
+    `<li><button class="chip" type="button" style="--hue:${a.hue}" data-id="${a.id}" data-t="${a.start}" title="${a.label}" aria-label="${a.label}, ${Math.floor(a.start / 60)} heures ${a.start % 60 || ''}">
+       <span class="e" aria-hidden="true">${a.icon}</span><span class="tm" aria-hidden="true">${hm(a.start)}</span></button></li>`).join('');
+}
+$('#chips').addEventListener('click', e => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  stopPlay(); setT(+c.dataset.t);
+});
+
+/* ================= Les dessins ================= */
+const SK = '#F3C9A5';
+const HELMET = `<path d="M-22.5,-100 A22.5,22 0 0 1 22.5,-100 Z" fill="#EE5B86"/><rect x="-23.5" y="-102.5" width="47" height="5" rx="2.5" fill="#C93C68"/><rect x="-3" y="-119" width="6" height="11" rx="3" fill="#fff" opacity=".6"/>`;
+function faceSvg(mood, cy) {
+  const ink = '#3A2A20';
+  const eyes = mood === 'sleep'
+    ? `<path d="M-10,${cy + 1} q3,3 6,0 M4,${cy + 1} q3,3 6,0" fill="none" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"/>`
+    : `<circle cx="-7" cy="${cy + 1}" r="2.3" fill="${ink}"/><circle cx="7" cy="${cy + 1}" r="2.3" fill="${ink}"/>`;
+  const mouth = mood === 'yawn' ? `<ellipse cx="0" cy="${cy + 10}" rx="3.6" ry="4.6" fill="#9C3B3B"/>`
+    : mood === 'sleep' ? `<path d="M-3,${cy + 10} q3,2 6,0" fill="none" stroke="#9C3B3B" stroke-width="1.8" stroke-linecap="round"/>`
+    : `<path d="M-6,${cy + 8} q6,6 12,0" fill="none" stroke="#9C3B3B" stroke-width="2" stroke-linecap="round"/>`;
+  return `<circle cx="-12" cy="${cy + 8}" r="3.6" fill="#F08A8A" opacity=".5"/><circle cx="12" cy="${cy + 8}" r="3.6" fill="#F08A8A" opacity=".5"/>` + eyes + mouth;
+}
+function head(o = {}) {                     // centre (0,-96)
+  const { mood = 'smile', helmet = false, hair = '#8F5C36', tails = true } = o;
+  let s = '';
+  if (tails) s += `<circle cx="-24" cy="-93" r="9" fill="${hair}"/><circle cx="24" cy="-93" r="9" fill="${hair}"/>`;
+  s += `<circle cx="0" cy="-98" r="21.5" fill="${hair}"/><circle cx="0" cy="-96" r="19" fill="${SK}"/>`;
+  s += `<path d="M-18.8,-99 A19,19 0 0 1 18.8,-99 Q9,-110 0,-104 Q-9,-110 -18.8,-99 Z" fill="${hair}"/>`;
+  if (tails) s += `<circle cx="-19.5" cy="-99" r="3.2" fill="#F0668C"/><circle cx="19.5" cy="-99" r="3.2" fill="#F0668C"/>`;
+  s += faceSvg(mood, -96);
+  if (helmet) s += HELMET + `<path d="M-17,-98 L-8,-78 M17,-98 L8,-78" stroke="#55606B" stroke-width="1.3" fill="none"/>`;
+  return s;
+}
+const FIT = {
+  day:  { b:'#F5B92E', l:'#5461B8', sh:'#E2553F' },
+  pj:   { b:'#B7A4EE', l:'#B7A4EE', sh:SK },
+  coat: { b:'#2BA38B', l:'#5461B8', sh:'#E2553F' },
+};
+function girl(x, y, o = {}) {               // (x,y) = sous les pieds
+  const { outfit = 'day', arms = [18, 18], legs = true, shoes = true, hold = null, color = null } = o;
+  const F = { ...FIT[outfit] }; if (color) F.b = color;
+  const lower = [], upper = [];
+  const arm = (sx, a, dir) => {
+    const r = a * Math.PI / 180, hx = sx + dir * 28 * Math.sin(r), hy = -73 + 28 * Math.cos(r);
+    (a > 95 ? upper : lower).push(`<line x1="${sx}" y1="-73" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="${F.b}" stroke-width="7.5" stroke-linecap="round"/><circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="4.6" fill="${SK}"/>`);
+    return [hx, hy];
+  };
+  arm(-12, arms[0], -1); const rh = arm(12, arms[1], 1);
+  let g = '';
+  if (legs) {
+    g += `<path d="M-7,-40 L-8,-6 M7,-40 L8,-6" stroke="${F.l}" stroke-width="${outfit === 'pj' ? 9 : 6}" stroke-linecap="round" fill="none"/>`;
+    const fc = shoes ? F.sh : (outfit === 'pj' ? SK : '#FFFFFF');
+    g += `<ellipse cx="-10" cy="-3" rx="${shoes ? 8 : 6.5}" ry="4.5" fill="${fc}"/><ellipse cx="10" cy="-3" rx="${shoes ? 8 : 6.5}" ry="4.5" fill="${fc}"/>`;
+  }
+  g += lower.join('');
+  if (outfit === 'pj') g += `<rect x="-13" y="-82" width="26" height="44" rx="7" fill="${F.b}"/><g fill="#fff" opacity=".75"><circle cx="-6" cy="-66" r="1.6"/><circle cx="5" cy="-58" r="1.6"/><circle cx="-3" cy="-48" r="1.6"/><circle cx="7" cy="-72" r="1.6"/></g>`;
+  else if (outfit === 'coat') g += `<path d="M-13,-80 L13,-80 L19,-42 L-19,-42 Z" fill="${F.b}" stroke="${F.b}" stroke-width="4" stroke-linejoin="round"/><line x1="0" y1="-78" x2="0" y2="-41" stroke="#1C7E6A" stroke-width="1.6"/><circle cx="4" cy="-64" r="1.6" fill="#F7E9A8"/><circle cx="4" cy="-52" r="1.6" fill="#F7E9A8"/>`;
+  else g += `<path d="M-12,-80 L12,-80 L21,-37 Q0,-31 -21,-37 Z" fill="${F.b}" stroke="${F.b}" stroke-width="4" stroke-linejoin="round"/>`;
+  g += head(o) + upper.join('');
+  if (hold) g += em(hold.e, rh[0] + (hold.dx ?? 3), rh[1] + (hold.dy ?? 2), hold.size || 20);
+  return `<g transform="translate(${x} ${y})"><g class="bob">${g}</g></g>`;
+}
+const friend = (x, y, o = {}) => girl(x, y, { hair:'#2A2320', tails:false, color:'#5BA4E6', ...o });
+function dad(x, y, o = {}) {
+  const { arms = [12, 12], legs = true } = o, shirt = '#4E8DBE', sk = '#EBBD97';
+  const arm = (sx, a, dir) => {
+    const r = a * Math.PI / 180, hx = sx + dir * 40 * Math.sin(r), hy = -122 + 40 * Math.cos(r);
+    return `<line x1="${sx}" y1="-122" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="${shirt}" stroke-width="9.5" stroke-linecap="round"/><circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="5.6" fill="${sk}"/>`;
+  };
+  let g = '';
+  if (legs) g += `<path d="M-8,-70 L-9,-8 M8,-70 L9,-8" stroke="#39456B" stroke-width="11" stroke-linecap="round" fill="none"/><ellipse cx="-12" cy="-4" rx="10" ry="5" fill="#2E2A28"/><ellipse cx="12" cy="-4" rx="10" ry="5" fill="#2E2A28"/>`;
+  g += arm(-16, arms[0], -1) + arm(16, arms[1], 1);
+  g += `<rect x="-18" y="-131" width="36" height="64" rx="10" fill="${shirt}"/>`;
+  g += `<circle cx="0" cy="-149" r="19" fill="${sk}"/><path d="M-19.5,-150 A19.5,20 0 0 1 19.5,-150 Q12,-161 0,-159 Q-12,-161 -19.5,-150 Z" fill="#DDB04A"/>` + faceSvg('smile', -149);
+  return `<g transform="translate(${x} ${y})">${g}</g>`;
+}
+function mum(x, y, o = {}) {                // Maman, cheveux noirs
+  const { arms = [12, 12], legs = true } = o, top = '#D9577A', sk = '#EBBD97', hair = '#1E1A1A';
+  const arm = (sx, a, dir) => {
+    const r = a * Math.PI / 180, hx = sx + dir * 36 * Math.sin(r), hy = -116 + 36 * Math.cos(r);
+    return `<line x1="${sx}" y1="-116" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="${top}" stroke-width="8.5" stroke-linecap="round"/><circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="5" fill="${sk}"/>`;
+  };
+  let g = `<path d="M-22,-144 Q-25,-104 -17,-96 L17,-96 Q25,-104 22,-144 A22,22 0 0 0 -22,-144 Z" fill="${hair}"/>`;
+  if (legs) g += `<path d="M-7,-50 L-8,-8 M7,-50 L8,-8" stroke="${sk}" stroke-width="7" stroke-linecap="round" fill="none"/><ellipse cx="-10" cy="-4" rx="8.5" ry="4.5" fill="#7A2E45"/><ellipse cx="10" cy="-4" rx="8.5" ry="4.5" fill="#7A2E45"/><path d="M-16,-72 L16,-72 L24,-46 L-24,-46 Z" fill="#5461B8"/>`;
+  g += arm(-15, arms[0], -1) + arm(15, arms[1], 1);
+  g += `<rect x="-16" y="-125" width="32" height="56" rx="10" fill="${top}"/>`;
+  g += `<circle cx="0" cy="-142" r="18" fill="${sk}"/><path d="M-18.5,-144 A18.5,19 0 0 1 18.5,-144 Q8,-153 0,-148 Q-8,-153 -18.5,-144 Z" fill="${hair}"/>` + faceSvg('smile', -142);
+  return `<g transform="translate(${x} ${y})">${g}</g>`;
+}
+// Le repas en famille du week-end : la petite fille, Maman, Papa
+const famille = (hold, dishes) => chair(118, 240)
+  + mum(205, 262, { legs:false, arms:[14, 14] }) + dad(292, 262, { legs:false, arms:[14, 14] })
+  + girl(118, 236, { legs:false, arms:[20, 122], hold:{ e:hold, size:18 } })
+  + table(46, 240, 316, '#FFFFFF')
+  + dishes.map(([e, x, s]) => em(e, x, 177, s)).join('');
+
+const room =(wall, floor) => `<rect width="400" height="260" fill="${wall}"/><rect y="204" width="400" height="56" fill="${floor}"/><rect y="200" width="400" height="5" fill="#000" opacity=".08"/>`;
+const sky = (c, ground) => `<rect width="400" height="260" fill="${c}"/><rect y="206" width="400" height="54" fill="${ground}"/>`;
+const sun = `<circle cx="56" cy="52" r="30" fill="#FFD23F" opacity=".35"/><circle cx="56" cy="52" r="19" fill="#FFD23F"/><ellipse cx="150" cy="46" rx="26" ry="9" fill="#fff"/><ellipse cx="166" cy="38" rx="16" ry="9" fill="#fff"/>`;
+function win(x, y, kind) {
+  const bg = { dawn:'#FFD6A0', day:'#9ED8F5', dusk:'#F6A47C', night:'#1E2A5A' }[kind];
+  const c = {
+    dawn:`<circle cx="38" cy="76" r="36" fill="#FFB52E" opacity=".3"/><circle cx="38" cy="76" r="24" fill="#FFB52E"/>`,
+    day:`<circle cx="54" cy="22" r="13" fill="#FFD23F"/><ellipse cx="24" cy="52" rx="16" ry="7" fill="#fff"/><ellipse cx="34" cy="46" rx="11" ry="7" fill="#fff"/>`,
+    dusk:`<circle cx="24" cy="62" r="15" fill="#FFD98A"/><rect y="60" width="76" height="16" fill="#D96A55" opacity=".55"/>`,
+    night:`<circle cx="50" cy="26" r="13" fill="#FFF3B0"/><circle cx="44" cy="22" r="12" fill="#1E2A5A"/><g fill="#FFF3B0"><circle cx="16" cy="18" r="1.6"/><circle cx="24" cy="52" r="1.6"/><circle cx="60" cy="58" r="1.6"/><circle cx="12" cy="40" r="1.2"/></g>`,
+  }[kind];
+  return `<svg x="${x}" y="${y}" width="76" height="76" viewBox="0 0 76 76"><rect width="76" height="76" fill="${bg}"/>${c}</svg>
+    <path d="M${x + 38},${y} v76 M${x},${y + 38} h76" stroke="#fff" stroke-width="3"/><rect x="${x}" y="${y}" width="76" height="76" rx="3" fill="none" stroke="#fff" stroke-width="6"/>`;
+}
+function stand(x, on, extra = '') {         // table de nuit + lampe
+  return (on ? `<circle cx="${x - 8}" cy="166" r="40" fill="#FFE9A0" opacity=".45"/>` : '')
+    + `<rect x="${x - 22}" y="192" width="44" height="44" rx="4" fill="#B8824F"/><rect x="${x - 16}" y="204" width="32" height="12" rx="3" fill="#A06F3F"/><circle cx="${x}" cy="210" r="2.2" fill="#F5D06B"/>`
+    + `<rect x="${x - 14}" y="186" width="12" height="6" rx="2" fill="#7A5230"/><rect x="${x - 9.5}" y="172" width="3" height="16" fill="#7A5230"/>`
+    + `<path d="M${x - 21},173 L${x + 5},173 L${x - 1},153 L${x - 15},153 Z" fill="${on ? '#FFD86B' : '#CFC8BE'}"/>` + extra;
+}
+function bed(x, y, blanket, inner = '', lying = false) {
+  return `<rect x="${x - 10}" y="${y - 94}" width="14" height="94" rx="6" fill="#B8824F"/><rect x="${x + 226}" y="${y - 66}" width="13" height="66" rx="5" fill="#B8824F"/>`
+    + `<rect x="${x}" y="${y - 30}" width="230" height="18" fill="#A06F3F"/><rect x="${x}" y="${y - 50}" width="230" height="24" rx="6" fill="#F4F1EC"/>`
+    + `<rect x="${x + 6}" y="${y - 68}" width="58" height="24" rx="11" fill="#fff" stroke="#E3DED5"/>`
+    + inner
+    + (lying ? `<ellipse cx="${x + 130}" cy="${y - 60}" rx="66" ry="10" fill="${blanket}"/>` : '')
+    + `<rect x="${x + 62}" y="${y - 62}" width="168" height="42" rx="12" fill="${blanket}"/><rect x="${x + 62}" y="${y - 62}" width="168" height="11" rx="5.5" fill="#fff" opacity=".35"/>`;
+}
+const chair = (cx, y) => `<rect x="${cx - 19}" y="${y - 104}" width="38" height="52" rx="7" fill="#B07A48"/><rect x="${cx - 17}" y="${y - 30}" width="5" height="30" fill="#8F5F35"/><rect x="${cx + 12}" y="${y - 30}" width="5" height="30" fill="#8F5F35"/>`;
+const table = (x, y, w, cloth) => `<rect x="${x + 14}" y="${y - 32}" width="8" height="32" fill="#B07A48"/><rect x="${x + w - 22}" y="${y - 32}" width="8" height="32" fill="#B07A48"/>`
+  + `<rect x="${x}" y="${y - 62}" width="${w}" height="36" rx="6" fill="${cloth}"/><rect x="${x}" y="${y - 62}" width="${w}" height="9" rx="4.5" fill="#000" opacity=".07"/>`;
+const board = txt => `<rect x="40" y="24" width="230" height="84" rx="4" fill="#2F5D50" stroke="#B8824F" stroke-width="6"/><rect x="60" y="110" width="60" height="5" rx="2" fill="#B8824F"/>
+  <text x="155" y="80" font-size="38" font-weight="600" text-anchor="middle" fill="#F4F4EC" font-family="Fredoka,Arial Rounded MT Bold,sans-serif" letter-spacing="6">${txt}</text>`;
+function bike(x, y, c = '#E2553F') {
+  const w = cx => `<circle cx="${cx}" cy="${y - 18}" r="17" fill="none" stroke="#2E2E38" stroke-width="4.5"/><circle cx="${cx}" cy="${y - 18}" r="3" fill="#2E2E38"/>`;
+  return w(x - 30) + w(x + 30)
+    + `<path d="M${x - 30},${y - 18} L${x - 12},${y - 46} L${x + 24},${y - 50} M${x - 12},${y - 46} L${x + 2},${y - 18} L${x - 30},${y - 18} M${x + 2},${y - 18} L${x + 24},${y - 50} M${x + 30},${y - 18} L${x + 23},${y - 68}" fill="none" stroke="${c}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`
+    + `<path d="M${x + 18},${y - 67} L${x + 30},${y - 71}" stroke="#2E2E38" stroke-width="4.5" stroke-linecap="round"/><rect x="${x - 21}" y="${y - 52}" width="17" height="6" rx="3" fill="#2E2E38"/>`;
+}
+const rider = (x, y) => bike(x, y)
+  + `<path d="M${x - 8},${y - 48} L${x + 5},${y - 22}" stroke="#5461B8" stroke-width="6.5" stroke-linecap="round"/><ellipse cx="${x + 8}" cy="${y - 19}" rx="8" ry="4.5" fill="#E2553F"/>`
+  + girl(x - 10, y - 12, { outfit:'coat', helmet:true, legs:false, arms:[-62, 62] });
+function school(x, y, s = 1, txt = 'ÉCOLE') {   // l'école, ou le centre aéré
+  const long = txt.length > 6, sw = long ? 80 : 54;
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+  <line x1="65" y1="-118" x2="65" y2="-146" stroke="#777" stroke-width="2"/><rect x="66" y="-146" width="6" height="11" fill="#2F56A6"/><rect x="72" y="-146" width="6" height="11" fill="#fff"/><rect x="78" y="-146" width="6" height="11" fill="#D6372A"/>
+  <rect y="-80" width="130" height="80" fill="#F7E2B0"/><polygon points="-8,-80 65,-120 138,-80" fill="#D9694A"/>
+  <circle cx="65" cy="-95" r="9" fill="#fff" stroke="#6A6A6A" stroke-width="1.5"/><path d="M65,-95 v-5 M65,-95 h4" stroke="#6A6A6A" stroke-width="1.5" stroke-linecap="round"/>
+  <rect x="12" y="-64" width="24" height="22" fill="#BFE6F7" stroke="#fff" stroke-width="3"/><rect x="94" y="-64" width="24" height="22" fill="#BFE6F7" stroke="#fff" stroke-width="3"/>
+  <rect x="52" y="-40" width="26" height="40" rx="3" fill="#7A5236"/><rect x="${65 - sw / 2}" y="-58" width="${sw}" height="13" rx="3" fill="#fff"/>
+  <text x="65" y="-48" font-size="${long ? 8.5 : 10}" font-weight="700" text-anchor="middle" fill="#1D2742" font-family="Fredoka,Arial Rounded MT Bold,sans-serif">${txt}</text></g>`;
+}
+const house = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="62" y="-96" width="12" height="24" fill="#9C6B4A"/>
+  <rect y="-60" width="90" height="60" fill="#FBE5C8"/><polygon points="-8,-60 45,-100 98,-60" fill="#C7553F"/>
+  <rect x="36" y="-36" width="20" height="36" rx="3" fill="#6B8FB5"/><rect x="10" y="-48" width="18" height="18" fill="#FFE27A" stroke="#fff" stroke-width="3"/><rect x="64" y="-48" width="18" height="18" fill="#FFE27A" stroke="#fff" stroke-width="3"/></g>`;
+const tree = (x, y) => `<rect x="${x - 4}" y="${y - 34}" width="8" height="34" fill="#8A5A35"/><circle cx="${x}" cy="${y - 48}" r="23" fill="#5FAE6A"/><circle cx="${x - 12}" cy="${y - 38}" r="13" fill="#5FAE6A"/><circle cx="${x + 13}" cy="${y - 38}" r="13" fill="#5FAE6A"/>`;
+const badge = (x, y, inner) => `<circle cx="${x}" cy="${y}" r="22" fill="#fff" stroke="#BCD8C8" stroke-width="2"/>${inner}<circle cx="${x + 16}" cy="${y + 15}" r="8.5" fill="#35A862"/><path d="M${x + 12},${y + 15} l3,3 l5.5,-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+const pendant = x => `<circle cx="${x}" cy="62" r="50" fill="#FFE9A0" opacity=".4"/><line x1="${x}" y1="0" x2="${x}" y2="34" stroke="#6A6A6A" stroke-width="2"/><path d="M${x - 22},54 L${x + 22},54 L${x + 12},32 L${x - 12},32 Z" fill="#E2553F"/><circle cx="${x}" cy="56" r="5" fill="#FFF3B0"/>`;
+function bunting() {                        // guirlande de fanions
+  const cols = ['#EE5B86', '#F5B92E', '#5BA4E6', '#6CC08B', '#B7A4EE'];
+  let s = `<path d="M0,10 Q200,46 400,10" stroke="#9C6B4A" stroke-width="2" fill="none"/>`;
+  for (let i = 0; i < 10; i++) {
+    const u = (i + .5) / 10, x = 400 * u, y = +(10 + 72 * u * (1 - u)).toFixed(1);
+    s += `<path d="M${x - 10},${y} L${x + 10},${y} L${x},${y + 16} Z" fill="${cols[i % 5]}"/>`;
+  }
+  return s;
+}
+const blocks = `<rect x="40" y="214" width="22" height="22" rx="3" fill="#F5B92E"/><rect x="64" y="214" width="22" height="22" rx="3" fill="#5BA4E6"/><rect x="52" y="192" width="22" height="22" rx="3" fill="#6CC08B"/>`;
+const zzz = (x, y, c) => `<g class="zzz" fill="${c}" font-family="Fredoka,Arial Rounded MT Bold,sans-serif" font-weight="600"><text x="${x}" y="${y}" font-size="16">z</text><text x="${x + 14}" y="${y - 18}" font-size="22">z</text><text x="${x + 32}" y="${y - 40}" font-size="28">z</text></g>`;
+
+const BLANKET = '#7C8BE0';
+
+const SCENES = {
+  dodo: () => room('#2C3870', '#1F2852') + win(42, 30, 'night') + stand(86, false)
+    + bed(130, 232, '#6F7EDB', `<g transform="translate(164 256) rotate(-8 0 -96)">${head({ mood:'sleep' })}</g>`, true)
+    + `<rect width="400" height="260" fill="#0A1030" opacity=".26"/>` + zzz(196, 132, '#D5DCFF'),
+
+  reveil: () => room('#FFE9B8', '#E4C28E') + win(42, 30, 'dawn') + stand(86, false, em('⏰', 98, 191, 18))
+    + `<path d="M108,170 l5,-6 M112,180 l8,-2 M88,168 l-3,-7" stroke="#E0533D" stroke-width="2.2" stroke-linecap="round"/>`
+    + bed(130, 232, BLANKET, girl(222, 208, { outfit:'pj', arms:[140, 140], mood:'yawn', legs:false })),
+
+  habille: () => room('#FBDDE8', '#E2C19E') + win(292, 30, 'day')
+    + `<rect x="28" y="62" width="96" height="174" rx="6" fill="#C7925B"/><line x1="76" y1="68" x2="76" y2="230" stroke="#9E6E3E" stroke-width="2"/><circle cx="69" cy="150" r="3.2" fill="#7A5230"/><circle cx="83" cy="150" r="3.2" fill="#7A5230"/>`
+    + `<rect x="246" y="208" width="48" height="8" rx="3" fill="#B07A48"/><rect x="252" y="216" width="5" height="20" fill="#8F5F35"/><rect x="283" y="216" width="5" height="20" fill="#8F5F35"/>`
+    + `<rect x="252" y="195" width="36" height="13" rx="4" fill="#B7A4EE"/><g fill="#fff" opacity=".75"><circle cx="262" cy="201" r="1.5"/><circle cx="272" cy="203" r="1.5"/><circle cx="281" cy="200" r="1.5"/></g>`
+    + girl(185, 236, { arms:[40, 132], shoes:false, hold:{ e:'🧦', size:22 } }),
+
+  ptitdej: () => room('#FFF1CF', '#DDBB88') + win(300, 28, 'day') + chair(200, 240)
+    + girl(200, 236, { legs:false, arms:[20, 122], hold:{ e:'🍞', size:20 } })
+    + table(88, 240, 224, '#FFFFFF')
+    + em('🍎', 116, 177, 22) + em('🍌', 144, 177, 22)
+    + `<rect x="246" y="160" width="20" height="18" rx="4" fill="#F0A63A"/><rect x="244" y="157" width="24" height="5" rx="2.5" fill="#FBE7B8"/><path d="M262,158 L272,144" stroke="#B9C2CC" stroke-width="2.5" stroke-linecap="round"/>`
+    + `<ellipse cx="292" cy="171" rx="15" ry="7.5" fill="#DFA04C"/><path d="M285,168 l2,5 M292,167 l0,6 M299,168 l-2,5" stroke="#B5742A" stroke-width="1.6" stroke-linecap="round"/>`,
+
+  pret: () => room('#DDEFE4', '#CDB893')
+    + `<rect x="34" y="62" width="80" height="142" rx="4" fill="#7FB3A0" stroke="#5E9482" stroke-width="3"/><rect x="46" y="76" width="56" height="48" rx="3" fill="none" stroke="#5E9482" stroke-width="2"/><rect x="46" y="136" width="56" height="54" rx="3" fill="none" stroke="#5E9482" stroke-width="2"/><circle cx="104" cy="134" r="4" fill="#F5D06B"/>`
+    + badge(150, 44, em('👟', 150, 52, 22)) + badge(206, 44, em('🧥', 206, 52, 22))
+    + badge(262, 44, `<g transform="translate(262 127) scale(.75)">${HELMET}</g>`)
+    + girl(180, 236, { outfit:'coat', helmet:true, arms:[28, 28] }) + bike(300, 238),
+
+  velo: () => sky('#BFE6F8', '#A5CF82') + sun
+    + school(262, 214, .9, P.place) + tree(226, 214) + tree(28, 214)
+    + `<rect y="214" width="400" height="36" fill="#8E97A3"/><line x1="0" y1="232" x2="400" y2="232" stroke="#fff" stroke-width="3" stroke-dasharray="26 22"/>`
+    + `<path d="M58,190 h22 M50,204 h26 M62,218 h18" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>`
+    + rider(140, 244),
+
+  classe: txt => room('#FDF0CC', '#D8B98C') + board(txt) + win(308, 30, 'day')
+    + chair(150, 240) + chair(282, 240)
+    + girl(150, 236, { legs:false, arms:[20, 118], hold:{ e:'✏️', size:18 } })
+    + friend(282, 236, { legs:false, arms:[20, 20] })
+    + table(98, 240, 104, '#D9A066') + table(232, 240, 100, '#D9A066') + em('📒', 126, 177, 18) + em('📘', 282, 177, 18),
+
+  dej: () => room('#DFF3E3', '#CFB48C') + win(300, 28, 'day') + chair(140, 240) + chair(262, 240)
+    + girl(140, 236, { legs:false, arms:[20, 122], hold:{ e:'🥄', size:18 } })
+    + friend(262, 236, { legs:false, arms:[20, 20] })
+    + table(66, 240, 268, '#FFFFFF')
+    + em('🍝', 140, 177, 24) + em('🥛', 180, 177, 20) + em('🥖', 206, 177, 20) + em('🍎', 230, 177, 18) + em('🍝', 262, 177, 24),
+
+  garderie: () => room('#EADFF8', '#D2B48C') + win(300, 28, 'day')
+    + `<ellipse cx="200" cy="238" rx="170" ry="15" fill="#F4A9BC"/>` + blocks
+    + em('🧸', 318, 238, 36) + em('⚽', 262, 240, 20)
+    + friend(128, 236, { arms:[60, 60] })
+    + girl(204, 236, { arms:[55, 112], hold:{ e:'🧩', size:22 } }),
+
+  /* --- Mercredi : le centre aéré --- */
+  atelier: () => room('#FFF4D6', '#D8B98C') + bunting() + win(30, 40, 'day')
+    + `<path d="M244,236 L272,100 L300,236 M272,100 L272,236" stroke="#B07A48" stroke-width="5" stroke-linecap="round" fill="none"/>`
+    + `<rect x="236" y="92" width="72" height="66" rx="3" fill="#fff" stroke="#E3DED5" stroke-width="2"/><circle cx="254" cy="110" r="9" fill="#FFD23F"/>`
+    + `<path d="M242,150 q14,-22 28,-4 t32,-6" fill="none" stroke="#35A862" stroke-width="4" stroke-linecap="round"/><circle cx="290" cy="124" r="6" fill="#EE5B86"/><line x1="290" y1="130" x2="290" y2="146" stroke="#35A862" stroke-width="3"/>`
+    + `<rect x="240" y="156" width="64" height="5" rx="2" fill="#B07A48"/>`
+    + `<rect x="330" y="216" width="14" height="20" rx="3" fill="#E2553F"/><rect x="348" y="216" width="14" height="20" rx="3" fill="#5BA4E6"/><rect x="366" y="216" width="14" height="20" rx="3" fill="#F5B92E"/>`
+    + friend(110, 236, { arms:[30, 100], hold:{ e:'🎨', size:22 } })
+    + girl(190, 236, { arms:[20, 118], hold:{ e:'🖌️', size:20 } }),
+
+  dehors: () => sky('#BFE6F8', '#A5CF82') + sun
+    + school(244, 214, .9, P.place) + tree(24, 214) + tree(388, 214)
+    + friend(206, 236, { arms:[150, 150] })
+    + girl(110, 236, { arms:[150, 150] })
+    + em('⚽', 158, 124, 26)
+    + `<path d="M140,140 q8,-10 6,-22 M176,140 q-8,-10 -6,-22" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".8"/>`,
+
+  veloRetour: () => sky('#FBD9B5', '#A5CF82')
+    + `<circle cx="210" cy="64" r="28" fill="#FFE2A6" opacity=".5"/><circle cx="210" cy="64" r="17" fill="#FFD27A"/>`
+    + school(8, 214, .8, P.place) + tree(150, 214) + house(300, 214, .9)
+    + `<rect y="214" width="400" height="36" fill="#8E97A3"/><line x1="0" y1="232" x2="400" y2="232" stroke="#fff" stroke-width="3" stroke-dasharray="26 22"/>`
+    + `<path d="M138,190 h22 M130,204 h26" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>`
+    + rider(222, 244),
+
+  papaMaison: () => room('#FFE3CF', '#C9A47E') + win(42, 30, 'dusk')
+    + `<rect x="282" y="70" width="76" height="166" fill="#F6A47C"/><rect x="282" y="70" width="76" height="166" fill="none" stroke="#B8824F" stroke-width="6"/>`
+    + `<ellipse cx="320" cy="240" rx="44" ry="6" fill="#9C6B4A" opacity=".5"/>`
+    + dad(320, 242, { arms:[12, 150] })
+    + `<polygon points="358,70 386,60 386,248 358,236" fill="#9C6B4A"/><circle cx="378" cy="156" r="3" fill="#F5D06B"/>`
+    + `<rect x="78" y="226" width="38" height="24" rx="2" fill="#fff" transform="rotate(-8 97 238)"/><path d="M86,240 q6,-10 12,0 t12,-2" fill="none" stroke="#E2553F" stroke-width="2" stroke-linecap="round"/>` + em('🖍️', 132, 244, 16)
+    + girl(200, 236, { arms:[150, 150], shoes:false }),
+
+  /* --- Le week-end --- */
+  jeu: kind => room('#FFEFD9', '#CDA982') + win(300, 28, kind || 'day')
+    + `<rect x="130" y="76" width="120" height="6" rx="2" fill="#B8824F"/>` + em('🦒', 152, 62, 24) + em('🎲', 190, 64, 18) + em('🚗', 228, 64, 20)
+    + `<ellipse cx="200" cy="238" rx="170" ry="15" fill="#F7C873"/>` + blocks
+    + em('🚂', 312, 238, 34)
+    + girl(190, 236, { arms:[55, 112], hold:{ e:'🧸', size:24 } }),
+
+  maison: kind => room('#FFE3CF', '#C9A47E') + win(42, 30, kind || 'dusk')
+    + `<rect x="150" y="48" width="54" height="42" rx="3" fill="#fff" stroke="#C7925B" stroke-width="4"/>` + em('🌈', 177, 80, 26)
+    + `<rect x="238" y="146" width="140" height="64" rx="18" fill="#5E9C94"/><rect x="228" y="186" width="160" height="42" rx="13" fill="#6FB0A7"/><rect x="238" y="226" width="8" height="10" fill="#7A5230"/><rect x="370" y="226" width="8" height="10" fill="#7A5230"/>`
+    + em('🧸', 320, 190, 32)
+    + `<rect x="78" y="226" width="38" height="24" rx="2" fill="#fff" transform="rotate(-8 97 238)"/><path d="M86,240 q6,-10 12,0 t12,-2" fill="none" stroke="#E2553F" stroke-width="2" stroke-linecap="round"/>`
+    + girl(168, 236, { arms:[30, 118], shoes:false, hold:{ e:'🖍️', size:20 } }),
+
+  courses: () => room('#E6F4EF', '#D6D3CC')
+    + `<rect x="14" y="26" width="214" height="180" rx="4" fill="#F7F7F2" stroke="#C9D3D6" stroke-width="3"/>`
+    + [70, 120, 170].map(y => `<rect x="18" y="${y}" width="206" height="6" fill="#9AA7AD"/>`).join('')
+    + [['🍎', '🍌', '🍐', '🍊', '🍇'], ['🥕', '🥦', '🍅', '🥒', '🧅'], ['🧀', '🥛', '🥖', '🧃', '🍪']]
+      .map((row, r) => row.map((e, i) => em(e, 40 + i * 40, 58 + r * 50, 22)).join('')).join('')
+    + `<rect x="262" y="26" width="104" height="30" rx="10" fill="#35A862"/>` + em('🛒', 314, 41, 18)
+    + `<path d="M246,150 L332,150 L322,200 L256,200 Z" fill="#E9EEF1" stroke="#7A8590" stroke-width="4" stroke-linejoin="round"/>`
+    + `<path d="M266,150 L270,200 M289,150 L289,200 M312,150 L308,200 M250,170 L328,170" stroke="#7A8590" stroke-width="2"/>`
+    + em('🥖', 268, 144, 24) + em('🍎', 292, 148, 18) + em('🥛', 312, 144, 20)
+    + `<path d="M256,200 L260,216 L318,216 L322,200 M332,150 L346,138" fill="none" stroke="#7A8590" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`
+    + `<circle cx="266" cy="226" r="8" fill="#2E2E38"/><circle cx="312" cy="226" r="8" fill="#2E2E38"/>`
+    + dad(380, 244, { arms:[40, 10] })
+    + girl(196, 236, { arms:[20, 112], hold:{ e:'🍅', size:20 } }),
+
+  ranger: () => room('#E3F1FA', '#D9C8AE') + win(146, 30, 'day')
+    + `<rect x="24" y="52" width="88" height="184" rx="10" fill="#F4F7F9" stroke="#C9D3D6" stroke-width="3"/><line x1="24" y1="116" x2="112" y2="116" stroke="#C9D3D6" stroke-width="3"/>`
+    + `<rect x="98" y="72" width="5" height="30" rx="2.5" fill="#9AA7AD"/><rect x="98" y="130" width="5" height="40" rx="2.5" fill="#9AA7AD"/>`
+    + `<rect x="40" y="66" width="30" height="24" rx="2" fill="#fff" stroke="#E3DED5"/>` + em('🌈', 55, 80, 16)
+    + `<rect x="236" y="150" width="152" height="86" rx="4" fill="#B8824F"/><rect x="228" y="140" width="168" height="14" rx="4" fill="#E8E2D6"/>`
+    + `<line x1="312" y1="156" x2="312" y2="234" stroke="#A06F3F" stroke-width="2"/><circle cx="302" cy="190" r="3" fill="#7A5230"/><circle cx="322" cy="190" r="3" fill="#7A5230"/>`
+    + `<path d="M256,140 L261,98 L307,98 L312,140 Z" fill="#D9B07A"/><path d="M261,98 L307,98" stroke="#BF9560" stroke-width="3"/>`
+    + em('🥖', 274, 92, 22) + em('🥕', 296, 96, 20) + em('🛍️', 356, 122, 34)
+    + girl(176, 236, { arms:[25, 110], hold:{ e:'🧀', size:20 } }),
+
+  dejMaison: () => room('#FFF1CF', '#DDBB88') + win(42, 30, 'day')
+    + famille('🍴', [['🍗', 118, 24], ['🥛', 160, 20], ['🍗', 205, 24], ['🥖', 248, 20], ['🍗', 292, 24], ['🥕', 334, 18]]),
+
+  sieste: () => room('#F6E7D2', '#D8BB94') + win(42, 30, 'day')
+    + `<rect x="32" y="22" width="18" height="96" rx="6" fill="#E89BA8"/><rect x="110" y="22" width="18" height="96" rx="6" fill="#E89BA8"/>`
+    + stand(86, false)
+    + bed(130, 232, '#F2A65A', `<g transform="translate(164 256) rotate(-8 0 -96)">${head({ mood:'sleep' })}</g>`, true)
+    + em('🧸', 316, 172, 26) + zzz(196, 132, '#7C8BE0'),
+
+  gouter: () => room('#FDE7EE', '#DDBB88') + win(300, 28, 'day') + chair(200, 240)
+    + girl(200, 236, { legs:false, arms:[20, 122], hold:{ e:'🍪', size:20 } })
+    + table(88, 240, 224, '#FFFFFF')
+    + em('🍓', 118, 177, 20) + em('🍌', 146, 177, 22) + em('🧃', 254, 175, 22) + em('🍫', 288, 177, 20),
+
+  /* --- Le soir --- */
+  papa: () => sky('#F9C9A3', '#A9C77E')
+    + `<circle cx="340" cy="150" r="34" fill="#FFE2A6" opacity=".5"/><circle cx="340" cy="150" r="20" fill="#FFD27A"/>`
+    + school(10, 214, .85, P.place) + tree(262, 214) + house(312, 214, .8)
+    + `<rect y="220" width="400" height="28" fill="#E0D2BC"/>`
+    + dad(215, 242, { arms:[45, 10] }) + girl(150, 242, { outfit:'coat', arms:[18, 160] }),
+
+  diner: who => who === 'maman'
+    ? room('#FBE7C2', '#C8A77E') + win(42, 30, 'night') + pendant(205)
+      + famille('🥄', [['🍲', 118, 24], ['🥛', 160, 20], ['🍲', 205, 24], ['🍞', 248, 20], ['🍲', 292, 24], ['🥦', 334, 18]])
+    : room('#FBE7C2', '#C8A77E') + win(42, 30, 'night') + pendant(205) + chair(140, 240)
+    + dad(275, 262, { legs:false, arms:[14, 14] })
+    + girl(140, 236, { legs:false, arms:[20, 122], hold:{ e:'🥄', size:18 } })
+    + table(62, 240, 284, '#FFFFFF')
+    + em('🍲', 140, 177, 24) + em('🥛', 180, 177, 20) + em('🍞', 208, 177, 20) + em('🥦', 236, 177, 18) + em('🍲', 275, 177, 24),
+
+  dents: () => room('#CDEBF2', '#A9C9D2')
+    + `<path d="M0,50 H400 M0,100 H400 M0,150 H400 M50,0 V200 M100,0 V200 M150,0 V200 M200,0 V200 M250,0 V200 M300,0 V200 M350,0 V200" stroke="#fff" stroke-width="2" opacity=".55"/>`
+    + `<rect x="48" y="84" width="60" height="5" rx="2.5" fill="#9AA7AD"/><rect x="58" y="88" width="38" height="62" rx="4" fill="#F5B92E"/><rect x="58" y="136" width="38" height="6" fill="#fff" opacity=".6"/>`
+    + `<rect x="262" y="34" width="86" height="98" rx="14" fill="#EAF7FB" stroke="#fff" stroke-width="6"/><path d="M278,58 l16,-12 M284,74 l24,-18" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".9"/>`
+    + `<rect x="294" y="194" width="24" height="42" fill="#F2F6F7"/><path d="M250,168 h112 q0,28 -28,28 h-56 q-28,0 -28,-28 Z" fill="#fff" stroke="#D5E3E7" stroke-width="2"/><path d="M306,168 v-12 q0,-9 -11,-9" fill="none" stroke="#9AA7AD" stroke-width="5" stroke-linecap="round"/>`
+    + em('🧴', 344, 167, 18)
+    + girl(190, 236, { outfit:'pj', arms:[15, 150], hold:{ e:'🪥', size:20, dx:4, dy:4 } })
+    + `<g fill="#fff" stroke="#BFE3EC" stroke-width="1"><circle cx="222" cy="120" r="5"/><circle cx="232" cy="108" r="3.5"/><circle cx="216" cy="104" r="2.5"/></g>`,
+
+  histoire: () => room('#E9D9F7', '#C7A98A') + win(42, 30, 'night') + stand(86, true)
+    + bed(130, 232, BLANKET, dad(308, 248, { legs:false, arms:[50, 12] }) + girl(222, 208, { outfit:'pj', arms:[20, 70], legs:false }) + em('📖', 266, 160, 30)),
+
+  lecture: () => room('#DCCFF0', '#BFA184') + win(42, 30, 'night') + stand(86, true)
+    + bed(130, 232, BLANKET, girl(222, 208, { outfit:'pj', arms:[12, 12], legs:false }) + em('📖', 222, 166, 28)),
+};
+
+/* ================= Démarrage ================= */
+function start(data = {}) {
+  loadDay(Number.isInteger(data.day) && data.day >= 0 && data.day < 7 ? data.day : new Date().getDay());
+  t = Number.isFinite(data.t) ? data.t : ACTS[0].start;
+  if (data.mode === 'hour' || data.mode === 'minute') mode = data.mode;
+  if (typeof data.plain === 'boolean') plain = data.plain;
+  render();
+}
+window.claude?.hot?.snapshot?.(() => ({ t, mode, plain, day }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+
+</html>
