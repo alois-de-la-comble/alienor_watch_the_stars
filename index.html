@@ -280,8 +280,9 @@ const retour = () => [
   A('papa',   18, 0,  'Papa arrive, on rentre', '👨‍👧', 210),
   A('maison', 18, 20, 'À la maison',            '🏠', 140),
 ];
-const soir = (maman = false) => [
-  A('diner',    19, 0,  'Dîner',              '🍲', 38, 'diner', maman ? 'maman' : undefined),
+// qui dîne avec la petite fille : 'maman', 'papa' ou 'famille' (Maman et Papa)
+const soir = (qui) => [
+  A('diner',    19, 0,  'Dîner',              '🍲', 38, 'diner', qui),
   A('dents',    19, 40, 'Dents et pyjama',    '🪥', 185),
   A('histoire', 20, 0,  'Histoire',           '📖', 305),
   A('lecture',  20, 15, 'Je lis toute seule', '📚', 262),
@@ -300,15 +301,18 @@ const apremWeekend = () => [
   A('jeu3',   17, 0,  'Je joue',  '🧸', 120, 'jeu', 'dusk'),
 ];
 
+const journeeEcole = (qui) => [
+  ...matinEcole(),
+  A('ecole1',   8, 20,  'L’école',   '🏫', 95, 'classe', 'A B C'),
+  A('dej',      11, 30, 'Déjeuner',  '🍽️', 18),
+  A('ecole2',   13, 30, 'La classe', '✏️', 95, 'classe', '1 2 3'),
+  A('garderie', 16, 30, 'Garderie',  '🧸', 280),
+  ...retour(), ...soir(qui),
+];
+
 const PROGS = {
-  ecole: { note:'école', icon:'🏫', place:'ÉCOLE', acts:() => [
-    ...matinEcole(),
-    A('ecole1',   8, 20,  'L’école',   '🏫', 95, 'classe', 'A B C'),
-    A('dej',      11, 30, 'Déjeuner',  '🍽️', 18),
-    A('ecole2',   13, 30, 'La classe', '✏️', 95, 'classe', '1 2 3'),
-    A('garderie', 16, 30, 'Garderie',  '🧸', 280),
-    ...retour(), ...soir(),
-  ]},
+  ecole:    { note:'école', icon:'🏫', place:'ÉCOLE', acts:() => journeeEcole('maman') },    // lundi, mardi, jeudi
+  vendredi: { note:'école', icon:'🏫', place:'ÉCOLE', acts:() => journeeEcole('famille') },
   mercredi: { note:'centre aéré', icon:'🎨', place:'CENTRE AÉRÉ', acts:() => [
     ...matinEcole(),
     A('centre1', 8, 20,  'Le centre aéré',      '🎨', 120, 'atelier'),
@@ -318,16 +322,16 @@ const PROGS = {
     A('sage',    17, 15, 'Je dessine sagement', '🖍️', 280, 'maison', 'dusk'),
     A('papaM',   18, 15, 'Papa a fini de travailler', '👨‍👧', 210, 'papaMaison'),
     A('maison',  18, 20, 'À la maison',         '🏠', 140),
-    ...soir(),
+    ...soir('famille'),
   ]},
   samedi: { note:'les courses', icon:'🛒', place:'', acts:() => [
     ...leveWeekend(),
     A('courses', 10, 0,  'Les courses',          '🛒', 175),
     A('ranger',  11, 30, 'Je range les courses', '🛍️', 55),
-    ...apremWeekend(), ...soir(true),
+    ...apremWeekend(), ...soir('famille'),
   ]},
   dimanche: { note:'on joue à la maison', icon:'🏡', place:'', acts:() => [
-    ...leveWeekend(), ...apremWeekend(), ...soir(true),
+    ...leveWeekend(), ...apremWeekend(), ...soir('famille'),
   ]},
 };
 // index = Date.getDay() : 0 dimanche … 6 samedi
@@ -337,7 +341,7 @@ const DAYS = [
   { name:'Mardi',    short:'Mar', prog:'ecole' },
   { name:'Mercredi', short:'Mer', prog:'mercredi' },
   { name:'Jeudi',    short:'Jeu', prog:'ecole' },
-  { name:'Vendredi', short:'Ven', prog:'ecole' },
+  { name:'Vendredi', short:'Ven', prog:'vendredi' },
   { name:'Samedi',   short:'Sam', prog:'samedi' },
 ];
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
@@ -916,11 +920,11 @@ const SCENES = {
     + `<rect y="220" width="400" height="28" fill="#E0D2BC"/>`
     + dad(215, 242, { arms:[45, 10] }) + girl(150, 242, { outfit:'coat', arms:[18, 160] }),
 
-  diner: who => who === 'maman'
+  diner: who => who === 'famille'
     ? room('#FBE7C2', '#C8A77E') + win(42, 30, 'night') + pendant(205)
       + famille('🥄', [['🍲', 118, 24], ['🥛', 160, 20], ['🍲', 205, 24], ['🍞', 248, 20], ['🍲', 292, 24], ['🥦', 334, 18]])
     : room('#FBE7C2', '#C8A77E') + win(42, 30, 'night') + pendant(205) + chair(140, 240)
-    + dad(275, 262, { legs:false, arms:[14, 14] })
+    + (who === 'maman' ? mum : dad)(275, 262, { legs:false, arms:[14, 14] })
     + girl(140, 236, { legs:false, arms:[20, 122], hold:{ e:'🥄', size:18 } })
     + table(62, 240, 284, '#FFFFFF')
     + em('🍲', 140, 177, 24) + em('🥛', 180, 177, 20) + em('🍞', 208, 177, 20) + em('🥦', 236, 177, 18) + em('🍲', 275, 177, 24),
