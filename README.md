@@ -1,4 +1,8 @@
-# Quelle heure est-il ?
+# Mes ateliers
+
+La page d'accueil (`index.html`) mène aux deux ateliers ci-dessous.
+
+## Quelle heure est-il ?
 
 Une horloge pour apprendre à lire l'heure, avec le planning de la journée dessiné dedans.
 
@@ -7,9 +11,9 @@ Une horloge pour apprendre à lire l'heure, avec le planning de la journée dess
 - Le bouton « Lire l'heure » dit l'heure affichée à voix haute (seulement quand on appuie dessus).
 - Le choix du jour change le planning : école du lundi au vendredi, centre aéré le mercredi, courses le samedi, jeux à la maison le dimanche. Passer minuit fait passer au jour suivant.
 
-Tout tient dans un seul fichier : ouvrir `index.html` dans un navigateur.
+Tout tient dans un seul fichier : ouvrir `horloge.html` dans un navigateur.
 
-# Lire les nombres
+## Lire les nombres
 
 Pour apprendre à lire les nombres à deux chiffres : `nombres.html`.
 
