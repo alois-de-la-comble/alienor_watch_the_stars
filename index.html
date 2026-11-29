@@ -140,6 +140,9 @@ button:focus-visible{outline:3px solid var(--ink); outline-offset:2px}
 .colon{font-size:clamp(48px,7vw,72px); font-weight:600; color:var(--muted); line-height:1; padding-bottom:.08em}
 .spoken{margin:0; font-size:20px; font-weight:500; color:var(--muted)}
 .spoken b{font-weight:600}
+.spoken-row{display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 14px}
+.say svg{width:22px; height:22px; flex:none}
+.say.talking{border-color:var(--minute); color:var(--minute)}
 
 .scene{
   margin:0; border-radius:24px; overflow:hidden; border:2px solid var(--line); background:var(--surface);
@@ -235,7 +238,10 @@ button:focus-visible{outline:3px solid var(--ink); outline-offset:2px}
           <button class="step" id="mDown" type="button" aria-label="Une minute de moins"><svg viewBox="0 0 18 18"><path d="M3 6 L9 12 L15 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
       </div>
-      <p class="spoken" id="spoken" aria-live="polite"></p>
+      <div class="spoken-row">
+        <p class="spoken" id="spoken" aria-live="polite"></p>
+        <button class="pill say" id="say" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Lire l'heure</button>
+      </div>
     </div>
 
     <figure class="scene" id="sceneBox">
@@ -527,6 +533,50 @@ $('#bgToggle').addEventListener('click', () => {
   plain = !plain;
   try { localStorage.setItem('horloge-fond', plain ? 'uni' : 'planning'); } catch (e) {}
   render();
+});
+/* ================= Lire l'heure à voix haute (seulement sur demande) ================= */
+const NUM = ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze',
+  'douze', 'treize', 'quatorze', 'quinze', 'seize'];
+const DIZ = { 2: 'vingt', 3: 'trente', 4: 'quarante', 5: 'cinquante' };
+const enLettres = n => {                // 0 à 59, au féminin (« une heure », « vingt et une minutes »)
+  if (n < 17) return NUM[n];
+  if (n < 20) return 'dix-' + NUM[n - 10];
+  const d = Math.floor(n / 10), u = n % 10;
+  return u === 0 ? DIZ[d] : u === 1 ? DIZ[d] + ' et une' : DIZ[d] + '-' + NUM[u];
+};
+const heureEnLettres = v => {
+  const h = Math.floor(v / 60), m = v % 60;
+  return `Il est ${enLettres(h)} heure${h > 1 ? 's' : ''}${m ? ' ' + enLettres(m) : ''}.`;
+};
+const synth = window.speechSynthesis;
+const FEMMES = ['amélie', 'audrey', 'aurélie', 'marie', 'léa', 'julie', 'virginie', 'hortense', 'denise', 'eloise',
+  'vivienne', 'céline', 'chantal', 'flo', 'sandy', 'shelley', 'google français'];
+const HOMMES = ['thomas', 'daniel', 'nicolas', 'henri', 'paul', 'jacques', 'antoine', 'eddy', 'grandpa', 'reed', 'rocko'];
+function choisirVoix() {
+  const fr = synth.getVoices().filter(v => /^fr/i.test(v.lang));
+  let saved = null;                     // même réglage que la page « Lire les nombres »
+  try { saved = localStorage.getItem('lire-nombres-voix'); } catch (e) {}
+  const note = v => {
+    const n = v.name.toLowerCase();
+    return (/^fr[-_]fr/i.test(v.lang) ? 30 : 20) + (FEMMES.some(f => n.includes(f)) ? 50 : 0)
+      - (HOMMES.some(f => n.includes(f)) ? 60 : 0) + (/premium|enhanced|améliorée|natural|neural/i.test(v.name) ? 15 : 0);
+  };
+  return fr.find(v => v.name === saved) || fr.sort((a, b) => note(b) - note(a))[0] || null;
+}
+if (synth) synth.getVoices();           // certains navigateurs chargent les voix au premier appel
+const sayBtn = $('#say');
+if (!synth) sayBtn.hidden = true;
+sayBtn.addEventListener('click', () => {
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(heureEnLettres(t));
+  const v = choisirVoix();
+  if (v) u.voice = v;
+  u.lang = v ? v.lang : 'fr-FR';
+  u.rate = 0.85; u.pitch = 1.15;
+  const off = () => sayBtn.classList.remove('talking');
+  u.onend = off; u.onerror = off;
+  sayBtn.classList.add('talking');
+  synth.speak(u);
 });
 bind('#now', () => {
   const d = new Date();
