@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lire les nombres</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap">
+<style>
+/* Layout : deux panneaux, à gauche on compose le nombre, à droite le tableau 0–99 (lignes = dizaines rouges, colonnes = unités bleues) */
+:root {
+  --bg: #EEF2F8;
+  --surface: #FFFFFF;
+  --ink: #1C2340;
+  --muted: #6A7192;
+  --line: #D9DFEC;
+  --key: #F5F7FB;
+  --red: #DD3439;
+  --red-soft: #FCE1E1;
+  --blue: #2463E6;
+  --blue-soft: #DBE6FD;
+  --target: #1C2340;
+  --target-ink: #FFFFFF;
+  --font-display: "Fredoka", "Nunito", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-body: "Nunito", ui-rounded, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121628; --surface: #1B2036; --ink: #EDF0F9; --muted: #9CA3C2; --line: #2D3452; --key: #232944;
+    --red: #FF6469; --red-soft: #47212A; --blue: #6293FF; --blue-soft: #1D2C58;
+    --target: #EDF0F9; --target-ink: #121628; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121628; --surface: #1B2036; --ink: #EDF0F9; --muted: #9CA3C2; --line: #2D3452; --key: #232944;
+  --red: #FF6469; --red-soft: #47212A; --blue: #6293FF; --blue-soft: #1D2C58;
+  --target: #EDF0F9; --target-ink: #121628; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  padding-block: 20px 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  -webkit-tap-highlight-color: transparent;
+}
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+
+.wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+h1 {
+  font-family: var(--font-display); font-weight: 600; font-size: 28px; margin: 0; letter-spacing: .01em;
+  text-wrap: balance;
+}
+h1 .r { color: var(--red); }
+h1 .b { color: var(--blue); }
+.voice { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; font-weight: 700; }
+.voice select {
+  max-width: 220px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface);
+}
+.voice button {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 6px 12px; font-weight: 700;
+}
+
+.app { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 18px; align-items: start; }
+@media (max-width: 860px) { .app { grid-template-columns: minmax(0, 1fr); } }
+
+.panel {
+  background: var(--surface); border-radius: 24px; padding: 24px;
+  box-shadow: 0 1px 0 var(--line), 0 10px 30px -18px rgba(28, 35, 64, .35);
+  min-width: 0;
+}
+
+/* ---------- Gauche : composition ---------- */
+.left { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+
+.stage { display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 262px; justify-content: center; }
+.composer { display: flex; gap: 34px; transition: gap .55s cubic-bezier(.5, 0, .2, 1.2); }
+.composer.merged { gap: 0; }
+.slot { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.box {
+  width: 128px; height: 168px; border-radius: 26px;
+  display: grid; place-items: center;
+  border: 5px dashed; background: transparent;
+  transition: width .55s cubic-bezier(.5, 0, .2, 1.2), border-radius .4s, border-style 0s .2s, background .4s;
+}
+.tens .box { border-color: var(--red); background: color-mix(in srgb, var(--red-soft) 55%, transparent); }
+.units .box { border-color: var(--blue); background: color-mix(in srgb, var(--blue-soft) 55%, transparent); }
+.box.filled { border-style: solid; }
+.tens .box.filled { background: var(--red-soft); }
+.units .box.filled { background: var(--blue-soft); }
+.composer.merged .box { width: 92px; }
+.composer.merged .tens .box { border-radius: 26px 0 0 26px; border-right-width: 0; }
+.composer.merged .units .box { border-radius: 0 26px 26px 0; border-left-width: 0; }
+.composer.merged.bounce { animation: bounce .6s ease-out .45s; }
+
+.digit {
+  font-family: var(--font-display); font-weight: 600; font-size: 124px; line-height: 1;
+  font-variant-numeric: tabular-nums; transform-origin: 50% 60%;
+}
+.tens .digit { color: var(--red); }
+.units .digit { color: var(--blue); }
+.digit.pop { animation: pop .42s cubic-bezier(.3, 1.6, .5, 1); }
+
+.box.waiting { animation: pulse 1.3s ease-in-out infinite; }
+
+.lab { font-weight: 800; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; }
+.tens .lab { color: var(--red); }
+.units .lab { color: var(--blue); }
+
+.word {
+  font-family: var(--font-display); font-weight: 500; font-size: 22px; color: var(--muted);
+  min-height: 30px; margin: 4px 0 0; text-align: center;
+  opacity: 0; transform: translateY(6px); transition: opacity .35s, transform .35s;
+}
+.word.show { opacity: 1; transform: none; }
+
+.keypad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; width: 100%; max-width: 430px; }
+.key {
+  aspect-ratio: 1 / 1; max-height: 78px; width: 100%;
+  border-radius: 18px; border: 3px solid var(--line); background: var(--key);
+  font-family: var(--font-display); font-weight: 600; font-size: 36px; line-height: 1;
+  transition: border-color .25s, color .25s, transform .1s, background .25s;
+  box-shadow: 0 3px 0 var(--line);
+}
+.key:active { transform: translateY(3px); box-shadow: none; }
+.keypad[data-mode="tens"] .key { border-color: var(--red); color: var(--red); box-shadow: 0 3px 0 color-mix(in srgb, var(--red) 45%, transparent); }
+.keypad[data-mode="units"] .key { border-color: var(--blue); color: var(--blue); box-shadow: 0 3px 0 color-mix(in srgb, var(--blue) 45%, transparent); }
+.keypad[data-mode="done"] .key { color: var(--muted); }
+.keypad[data-mode="tens"] .key:hover { background: var(--red-soft); }
+.keypad[data-mode="units"] .key:hover { background: var(--blue-soft); }
+
+.actions { display: flex; gap: 12px; width: 100%; max-width: 430px; }
+.act {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 60px; border-radius: 18px; border: 3px solid var(--line); background: var(--key);
+  font-weight: 800; font-size: 18px; box-shadow: 0 3px 0 var(--line);
+}
+.act:active { transform: translateY(3px); box-shadow: none; }
+.act svg { width: 28px; height: 28px; flex: none; }
+.act:disabled { opacity: .45; cursor: default; }
+
+.hint { margin: 0; color: var(--muted); font-size: 15px; font-weight: 700; text-align: center; min-height: 22px; }
+.hint .r { color: var(--red); }
+.hint .b { color: var(--blue); }
+
+/* ---------- Droite : tableau ---------- */
+.board {
+  display: grid; grid-template-columns: 30px repeat(10, minmax(0, 1fr)); gap: 5px;
+}
+.hd {
+  display: grid; place-items: center; border-radius: 9px;
+  font-family: var(--font-display); font-weight: 600; font-size: 15px;
+  transition: background .25s, color .25s;
+}
+.ch { color: var(--blue); height: 28px; }
+.rh { color: var(--red); }
+.ch.on { background: var(--blue); color: #fff; }
+.rh.on { background: var(--red); color: #fff; }
+.corner { position: relative; }
+
+.cell {
+  aspect-ratio: 1 / 1; min-width: 0; width: 100%;
+  border: 2px solid transparent; border-radius: 11px; background: var(--key);
+  font-family: var(--font-display); font-weight: 500; font-size: clamp(14px, 2.1vw, 22px); line-height: 1;
+  font-variant-numeric: tabular-nums;
+  display: grid; place-items: center; padding: 0;
+  transition: background .25s, border-color .25s, color .25s, transform .15s;
+}
+.cell:hover { border-color: var(--line); }
+.cell.row-on { background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 55%, transparent); }
+.cell.col-on { background: var(--blue-soft); border-color: color-mix(in srgb, var(--blue) 55%, transparent); }
+.cell.target {
+  background: var(--target); color: var(--target-ink); border-color: var(--target);
+  transform: scale(1.12); position: relative; z-index: 1; font-weight: 600;
+  box-shadow: 0 0 0 3px var(--red), 0 0 0 6px var(--blue);
+  animation: pop .45s cubic-bezier(.3, 1.6, .5, 1);
+}
+.cell.target .t { color: var(--red-soft); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; color: var(--muted); font-size: 14px; font-weight: 700; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend i { width: 16px; height: 16px; border-radius: 5px; display: inline-block; }
+.legend .lr i { background: var(--red-soft); border: 2px solid var(--red); }
+.legend .lb i { background: var(--blue-soft); border: 2px solid var(--blue); }
+
+.nosound { color: var(--red); font-size: 14px; font-weight: 700; }
+
+@keyframes pop { 0% { transform: scale(.35); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
+@keyframes bounce { 0% { transform: scale(1); } 35% { transform: scale(1.09); } 65% { transform: scale(.98); } 100% { transform: scale(1); } }
+
+@media (max-width: 460px) {
+  .panel { padding: 16px; border-radius: 20px; }
+  .box { width: 104px; height: 140px; }
+  .composer.merged .box { width: 76px; }
+  .digit { font-size: 100px; }
+  .key { font-size: 30px; border-radius: 14px; }
+  .board { grid-template-columns: 22px repeat(10, minmax(0, 1fr)); gap: 3px; }
+  .cell { border-radius: 8px; }
+  .stage { min-height: 228px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Lire les nombres : <span class="r">dizaines</span> et <span class="b">unités</span></h1>
+    <div class="voice">
+      <label for="voiceSel">Voix</label>
+      <select id="voiceSel"></select>
+      <button id="voiceTest" type="button">Tester</button>
+    </div>
+  </header>
+
+  <main class="app">
+    <section class="panel left" aria-label="Composer un nombre">
+      <div class="stage">
+        <div class="composer" id="composer" aria-live="polite">
+          <div class="slot tens">
+            <div class="box" id="boxTens"><span class="digit" id="dTens"></span></div>
+            <span class="lab">dizaines</span>
+          </div>
+          <div class="slot units">
+            <div class="box" id="boxUnits"><span class="digit" id="dUnits"></span></div>
+            <span class="lab">unités</span>
+          </div>
+        </div>
+        <p class="word" id="word"></p>
+      </div>
+
+      <p class="hint" id="hint"></p>
+
+      <div class="keypad" id="keypad" data-mode="tens" role="group" aria-label="Chiffres"></div>
+
+      <div class="actions">
+        <button class="act" id="replay" type="button" aria-label="Réécouter">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor" fill-opacity=".15"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+          Réécouter
+        </button>
+        <button class="act" id="erase" type="button" aria-label="Effacer le nombre">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H9L4.6 15.6a2 2 0 0 1 0-2.8L13.4 4a2 2 0 0 1 2.8 0l3.8 3.8a2 2 0 0 1 0 2.8L11 19.6" fill="#F08AA4" fill-opacity=".35"/><path d="m8.5 9.5 6 6"/></svg>
+          Gomme
+        </button>
+      </div>
+      <p class="nosound" id="nosound" hidden>Ce navigateur ne sait pas lire à voix haute.</p>
+    </section>
+
+    <section class="panel right" aria-label="Tableau des nombres de 0 à 99">
+      <div class="board" id="board"></div>
+      <div class="legend">
+        <span class="lr"><i></i>la ligne des dizaines</span>
+        <span class="lb"><i></i>la colonne des unités</span>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(() => {
+  const DIG = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf"];
+  const SMALL = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf",
+    "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize"];
+  const TENS = { 2: "vingt", 3: "trente", 4: "quarante", 5: "cinquante", 6: "soixante" };
+
+  function fr(n) {
+    if (n < 17) return SMALL[n];
+    if (n < 20) return "dix-" + SMALL[n - 10];
+    const t = Math.floor(n / 10), u = n % 10;
+    if (t <= 6) {
+      if (u === 0) return TENS[t];
+      if (u === 1) return TENS[t] + " et un";
+      return TENS[t] + "-" + SMALL[u];
+    }
+    if (t === 7) return n === 71 ? "soixante et onze" : "soixante-" + fr(n - 60);
+    if (t === 8) return u === 0 ? "quatre-vingts" : "quatre-vingt-" + SMALL[u];
+    return "quatre-vingt-" + fr(n - 80);
+  }
+
+  /* ---------- Voix ---------- */
+  const synth = window.speechSynthesis;
+  const sel = document.getElementById("voiceSel");
+  const FEMALE = ["amélie", "amelie", "audrey", "aurélie", "aurelie", "marie", "léa", "lea", "julie", "virginie",
+    "hortense", "denise", "eloise", "éloïse", "vivienne", "céline", "celine", "chantal", "sylvie", "brigitte",
+    "charline", "coralie", "jacqueline", "yvette", "google français", "google francais"];
+  const MALE = ["thomas", "daniel", "nicolas", "henri", "paul", "jacques", "rémi", "remi", "antoine", "jean",
+    "claude", "gérard", "gerard", "fabrice", "jérôme", "jerome", "grandpa", "grandma", "reed", "rocko", "eddy"];
+  let voices = [];
+  let voice = null;
+
+  function score(v) {
+    const name = v.name.toLowerCase();
+    let s = 0;
+    if (/^fr[-_]fr/i.test(v.lang)) s += 30; else if (/^fr/i.test(v.lang)) s += 20;
+    if (FEMALE.some(f => name.includes(f))) s += 50;
+    if (MALE.some(m => name.includes(m))) s -= 60;
+    if (/premium|enhanced|améliorée|natural|neural/i.test(v.name)) s += 15;
+    if (/compact|eloquence/i.test(v.name)) s -= 10;
+    return s;
+  }
+
+  function loadVoices() {
+    if (!synth) return;
+    const all = synth.getVoices();
+    let fr = all.filter(v => /^fr/i.test(v.lang));
+    if (!fr.length) fr = all;
+    voices = fr.slice().sort((a, b) => score(b) - score(a));
+    let saved = null;
+    try { saved = localStorage.getItem("lire-nombres-voix"); } catch (e) {}
+    sel.innerHTML = "";
+    voices.forEach((v, i) => {
+      const o = document.createElement("option");
+      o.value = v.name;
+      o.textContent = v.name.replace(/\s*\(.*\)\s*/, " ").trim() + " · " + v.lang;
+      sel.appendChild(o);
+    });
+    voice = voices.find(v => v.name === saved) || voices[0] || null;
+    if (voice) sel.value = voice.name;
+  }
+  if (synth) {
+    loadVoices();
+    if (typeof synth.addEventListener === "function") synth.addEventListener("voiceschanged", loadVoices);
+    else synth.onvoiceschanged = loadVoices;
+  } else {
+    document.getElementById("nosound").hidden = false;
+    document.querySelector(".voice").hidden = true;
+  }
+  sel.addEventListener("change", () => {
+    voice = voices.find(v => v.name === sel.value) || null;
+    try { localStorage.setItem("lire-nombres-voix", sel.value); } catch (e) {}
+    speak("Bonjour ! On apprend les nombres.");
+  });
+  document.getElementById("voiceTest").addEventListener("click", () => speak("Bonjour ! On apprend les nombres."));
+
+  function speak(text, onEnd) {
+    if (!synth) { if (onEnd) setTimeout(onEnd, 700); return; }
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = voice ? voice.lang : "fr-FR";
+    if (voice) u.voice = voice;
+    u.rate = 0.85;
+    u.pitch = 1.15;
+    let done = false;
+    const fin = () => { if (done) return; done = true; if (onEnd) onEnd(); };
+    u.onend = fin;
+    u.onerror = fin;
+    if (onEnd) setTimeout(fin, 2200);
+    synth.speak(u);
+  }
+
+  /* ---------- État ---------- */
+  const state = { tens: null, units: null, merged: false };
+  let token = 0;
+
+  const $ = id => document.getElementById(id);
+  const composer = $("composer"), boxTens = $("boxTens"), boxUnits = $("boxUnits");
+  const dTens = $("dTens"), dUnits = $("dUnits"), word = $("word"), hint = $("hint");
+  const keypad = $("keypad"), board = $("board");
+
+  // Clavier de chiffres
+  for (let d = 0; d <= 9; d++) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "key"; b.textContent = d; b.id = "key-" + d;
+    b.setAttribute("aria-label", DIG[d]);
+    b.addEventListener("click", () => pressDigit(d));
+    keypad.appendChild(b);
+  }
+
+  // Tableau 0–99
+  const cells = [], rowHeads = [], colHeads = [];
+  const corner = document.createElement("div");
+  corner.className = "corner";
+  board.appendChild(corner);
+  for (let u = 0; u <= 9; u++) {
+    const h = document.createElement("div");
+    h.className = "hd ch"; h.textContent = u;
+    colHeads.push(h); board.appendChild(h);
+  }
+  for (let t = 0; t <= 9; t++) {
+    const h = document.createElement("div");
+    h.className = "hd rh"; h.textContent = t;
+    rowHeads.push(h); board.appendChild(h);
+    for (let u = 0; u <= 9; u++) {
+      const n = t * 10 + u;
+      const c = document.createElement("button");
+      c.type = "button"; c.className = "cell"; c.textContent = n;
+      c.setAttribute("aria-label", fr(n));
+      c.addEventListener("click", () => pickNumber(n));
+      cells.push(c); board.appendChild(c);
+    }
+  }
+
+  function pop(el) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+
+  function render() {
+    const { tens, units, merged } = state;
+    dTens.textContent = tens === null ? "" : tens;
+    dUnits.textContent = units === null ? "" : units;
+    boxTens.classList.toggle("filled", tens !== null);
+    boxUnits.classList.toggle("filled", units !== null);
+    boxTens.classList.toggle("waiting", tens === null);
+    boxUnits.classList.toggle("waiting", tens !== null && units === null);
+    composer.classList.toggle("merged", merged);
+    if (!merged) composer.classList.remove("bounce");
+
+    const n = tens !== null && units !== null ? tens * 10 + units : null;
+    word.textContent = merged && n !== null ? fr(n) : "";
+    word.classList.toggle("show", merged && n !== null);
+
+    keypad.dataset.mode = tens === null ? "tens" : units === null ? "units" : "done";
+    if (tens === null) hint.innerHTML = 'Choisis le chiffre des <span class="r">dizaines</span>';
+    else if (units === null) hint.innerHTML = 'Choisis le chiffre des <span class="b">unités</span>';
+    else hint.innerHTML = "Appuie sur la gomme pour un autre nombre";
+    $("replay").disabled = tens === null;
+
+    rowHeads.forEach((h, t) => h.classList.toggle("on", t === tens));
+    colHeads.forEach((h, u) => h.classList.toggle("on", u === units));
+    cells.forEach((c, i) => {
+      const t = Math.floor(i / 10), u = i % 10;
+      const isTarget = i === n;
+      c.classList.toggle("target", isTarget);
+      c.classList.toggle("row-on", !isTarget && t === tens);
+      c.classList.toggle("col-on", !isTarget && u === units);
+    });
+  }
+
+  function merge() {
+    state.merged = true;
+    render();
+    composer.classList.add("bounce");
+    const my = token;
+    setTimeout(() => { if (my === token) speak(fr(state.tens * 10 + state.units)); }, 550);
+  }
+
+  function erase(silent) {
+    token++;
+    if (synth && !silent) synth.cancel();
+    state.tens = null; state.units = null; state.merged = false;
+    render();
+  }
+
+  function pressDigit(d) {
+    if (state.units !== null) erase(true);
+    if (state.tens === null) {
+      state.tens = d;
+      render(); pop(dTens);
+      speak(DIG[d]);
+    } else {
+      state.units = d;
+      render(); pop(dUnits);
+      const my = ++token;
+      speak(DIG[d], () => { if (my === token) setTimeout(() => { if (my === token) merge(); }, 250); });
+    }
+  }
+
+  function pickNumber(n) {
+    token++;
+    state.tens = Math.floor(n / 10); state.units = n % 10; state.merged = false;
+    render(); pop(dTens); pop(dUnits);
+    const my = token;
+    setTimeout(() => { if (my === token) merge(); }, 450);
+  }
+
+  $("erase").addEventListener("click", () => erase(false));
+  $("replay").addEventListener("click", () => {
+    const { tens, units, merged } = state;
+    if (tens === null) return;
+    if (merged) speak(fr(tens * 10 + units));
+    else if (units !== null) speak(DIG[units]);
+    else speak(DIG[tens]);
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.target && e.target.tagName === "SELECT") return;
+    if (/^[0-9]$/.test(e.key)) { e.preventDefault(); pressDigit(+e.key); }
+    else if (e.key === "Backspace" || e.key === "Delete" || e.key === "Escape") { e.preventDefault(); erase(false); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
