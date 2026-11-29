@@ -233,9 +233,9 @@ button:focus-visible{outline:3px solid var(--ink); outline-offset:2px}
         </div>
         <span class="colon" aria-hidden="true">:</span>
         <div class="unit minute">
-          <button class="step" id="mUp" type="button" aria-label="Une minute de plus"><svg viewBox="0 0 18 18"><path d="M3 12 L9 6 L15 12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="step" id="mUp" type="button" aria-label="Cinq minutes de plus"><svg viewBox="0 0 18 18"><path d="M3 12 L9 6 L15 12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <output id="dM">20</output>
-          <button class="step" id="mDown" type="button" aria-label="Une minute de moins"><svg viewBox="0 0 18 18"><path d="M3 6 L9 12 L15 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="step" id="mDown" type="button" aria-label="Cinq minutes de moins"><svg viewBox="0 0 18 18"><path d="M3 6 L9 12 L15 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
       </div>
       <div class="spoken-row">
@@ -527,8 +527,9 @@ handKeys(hHand, 'hour', 60); handKeys(mHand, 'minute', 5);
 const bind = (id, fn) => $(id).addEventListener('click', () => { stopPlay(); fn(); render(); });
 bind('#hUp',   () => { setMode('hour');   setT(t + 60); });
 bind('#hDown', () => { setMode('hour');   setT(t - 60); });
-bind('#mUp',   () => { setMode('minute'); setT(t + 1); });
-bind('#mDown', () => { setMode('minute'); setT(t - 1); });
+// les flèches des minutes avancent de 5 en 5, en se calant sur 0, 5, 10… (7 h 22 → 7 h 25 ou 7 h 20)
+bind('#mUp',   () => { setMode('minute'); setT(t + 5 - t % 5); });
+bind('#mDown', () => { setMode('minute'); setT(t - (t % 5 || 5)); });
 bind('#am', () => { if (t >= 720) setT(t - 720); });
 bind('#pm', () => { if (t < 720) setT(t + 720); });
 bind('#modeHour', () => setMode('hour'));
