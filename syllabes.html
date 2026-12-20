@@ -49,8 +49,8 @@ header,.brand,.voice,nav,nav button,.action,.home,.section-title,.keys h2,.actio
   display:flex; align-items:center; justify-content:center; gap:10px
 }
 header { justify-content:space-between; margin-bottom:18px }
-.brand { gap:16px }
-.home,.voice { background:var(--paper); border:2px solid var(--line); border-radius:16px; height:46px; color:var(--deep) }
+.brand { gap:16px; margin-right:auto }
+.home,.voice,.toggle { background:var(--paper); border:2px solid var(--line); border-radius:16px; height:46px; color:var(--deep) }
 .home { width:46px; box-shadow:0 2px var(--line) }
 h1 { font:600 clamp(26px,3vw,36px)/1.1 var(--rounded); letter-spacing:-.02em }
 .r { color:var(--red) }
@@ -60,6 +60,31 @@ h1 { font:600 clamp(26px,3vw,36px)/1.1 var(--rounded); letter-spacing:-.02em }
 .voice svg { color:var(--purple) }
 .voice select { max-width:174px; color:var(--ink); font-weight:800; text-overflow:ellipsis }
 .voice option { background:var(--paper) }
+.settings { display:flex; gap:8px }
+.toggle {
+  display:flex; align-items:center; justify-content:center; gap:8px; padding:0 12px;
+  cursor:pointer; font-size:15px; font-weight:800; white-space:nowrap; user-select:none
+}
+.toggle input {
+  appearance:none; cursor:pointer; margin:0; width:36px; height:22px; border-radius:20px;
+  background:var(--muted); padding:3px
+}
+.toggle input::before {
+  content:""; display:block; width:16px; height:16px; border-radius:50%;
+  background:white; transition:transform .15s
+}
+.toggle input:checked { background:#7047de }
+.toggle input:checked::before { transform:translateX(14px) }
+.toggle input:focus-visible { outline:3px solid var(--ink); outline-offset:3px }
+.toggle:has(:checked) { border-color:var(--purple); background:var(--lilac) }
+/* Seul l'affichage change. Le texte lu par la voix reste identique. */
+.uppercase :is(.tile,.pad button,.head,.cell,.word,#prompt,.choice,#message,.link) {
+  text-transform:uppercase
+}
+.uppercase .tile { font-size:clamp(54px,6.4vw,76px); padding-bottom:0 }
+.uppercase :is(.example,.choice) .word { font-size:min(32px,20cqi) }
+.uppercase :is(.example,.choice) .word.long { font-size:min(30px,16cqi) }
+.hideWords .choice:not(.right) .word { display:none }
 nav { background:var(--paper); padding:6px; border-radius:22px; box-shadow:0 2px 0 var(--line); gap:6px; margin-bottom:20px }
 nav button { flex:1; min-height:50px; border-radius:16px; font:500 20px/1.1 var(--rounded); color:var(--muted) }
 nav button[aria-pressed=true],.primary {
@@ -87,10 +112,11 @@ nav .icon { width:26px; height:26px }
 .plus { color:var(--muted); font:500 34px var(--rounded) }
 .link { font:500 17px/1.15 var(--rounded); text-align:center; color:var(--muted) }
 .link svg { display:block; margin:4px auto 0; width:54px; height:24px; color:var(--purple); stroke-width:2.5 }
-.example { text-align:center; width:34%; position:relative }
+.example { text-align:center; width:34%; position:relative; container-type:inline-size }
 .picture { display:block; width:100%; height:120px; overflow:visible }
 .word { font:500 36px/1.1 var(--rounded) }
 .example .word { font-size:clamp(24px,2.5vw,32px) }
+.example .word.long { font-size:min(32px,18cqi) }
 mark { font-weight:600; background:none }
 .hint { color:var(--muted); width:44%; text-align:center; font-size:19px; text-wrap:balance }
 .keys { border-top:2px dashed var(--line); padding-top:16px }
@@ -139,7 +165,7 @@ mark { font-weight:600; background:none }
 #prompt { font:600 108px/1.15 var(--rounded); padding:0 .55em .13em; border-radius:32px; background:var(--lilac) }
 #answers { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; max-width:740px; margin:auto }
 .choice {
-  display:grid; justify-items:center; align-content:center; gap:8px; padding:14px 6px;
+  display:grid; justify-items:center; align-content:center; gap:8px; padding:14px 6px; container-type:inline-size;
   background:var(--key); border:3px solid var(--line); border-radius:22px; box-shadow:0 4px var(--line);
   font:600 clamp(42px,6vw,78px)/1.3 var(--rounded)
 }
@@ -158,6 +184,9 @@ mark { font-weight:600; background:none }
 @keyframes shake { 25%,75% { transform:translateX(-4px) } 50% { transform:translateX(4px) } }
 @keyframes fall { to { top:105%; transform:translateX(40px) rotate(540deg) } }
 @media (max-width:980px) {
+  .voice select { max-width:110px }
+  .voice label,.rays { display:none }
+  .toggle { font-size:14px; padding:0 9px }
   .panel { padding:18px }
   #learn { gap:14px }
   .pad { gap:8px }
@@ -183,9 +212,11 @@ mark { font-weight:600; background:none }
 }
 @media (max-width:800px) {
   .wrap { max-width:620px }
+  header { flex-wrap:wrap }
+  .settings { order:1; width:100%; justify-content:center }
+  .toggle { height:40px; border-radius:13px }
   #learn { grid-template-columns:100%; gap:20px }
   nav button { font-size:16px; gap:5px }
-  .voice label,.rays { display:none }
   .voice select { max-width:112px }
   .stage { min-height:140px }
   .picture { height:110px }
@@ -194,7 +225,9 @@ mark { font-weight:600; background:none }
 }
 @media (max-width:560px) {
   body { padding:12px 10px 24px }
-  header { gap:4px; margin:0 2px 12px }
+  header { gap:9px 4px; margin:0 2px 12px }
+  .settings { gap:6px }
+  .toggle { font-size:clamp(12px,3.55vw,15px); gap:6px; padding:0 7px }
   .brand { gap:8px }
   h1 { font-size:clamp(19px,5.6vw,26px) }
   .home,.voice { height:40px; border-radius:13px }
@@ -209,6 +242,9 @@ mark { font-weight:600; background:none }
   .composer { gap:14px }
   .stage { min-height:124px; gap:4px }
   .tile { width:14vw; height:19vw; font-size:14vw }
+  .uppercase .tile { font-size:12vw }
+  .uppercase .link { font-size:11px }
+  .uppercase .cell { font-size:min(20px,5.6vw) }
   .plus { font-size:23px }
   .example { width:36% }
   .picture { height:92px }
@@ -251,6 +287,10 @@ mark { font-weight:600; background:none }
       <a class="home" href="index.html" aria-label="Retour aux ateliers"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 11 9-8q1-1 2 0l9 8M5 9v11h5v-6h4v6h5V9"/></svg></a>
       <h1>Lire les syllabes</h1>
       <svg class="icon rays" viewBox="0 0 30 32" aria-hidden="true"><path d="m5 11 3-8m3 13 10-9m-6 15 10-1"/></svg>
+    </div>
+    <div class="settings" role="group" aria-label="Options de lecture">
+      <label class="toggle"><input type="checkbox" id="uppercase" role="switch">Majuscules</label>
+      <label class="toggle" hidden id="wordOption"><input type="checkbox" id="hideWords" role="switch">Cacher les mots</label>
     </div>
     <div class="voice" id="voice">
       <svg class="icon" aria-hidden="true"><use href="#sound"/></svg>
@@ -520,7 +560,18 @@ mark { font-weight:600; background:none }
     const name = word(key);
     const label = highlight ? name.replace(new RegExp(key,'i'), match =>
       `<mark>${syllable(match)}</mark>`) : name;
-    return picture(key) + `<div class="word">${label}</div>`;
+    return picture(key) + `<div class="word${name.length >= 8 ? ' long' : ''}">${label}</div>`;
+  }
+
+  for (const id of ['uppercase','hideWords']) {
+    const option = $(id);
+    const pref = 'lire-syllabes-' + id;
+    try { option.checked = localStorage.getItem(pref) === 'true'; } catch {}
+    document.body.classList.toggle(id,option.checked);
+    option.onchange = () => {
+      document.body.classList.toggle(id,option.checked);
+      try { localStorage.setItem(pref,option.checked); } catch {}
+    };
   }
 
   // Voix française. Une seule phrase pour garder les pauses, même sur mobile.
@@ -729,7 +780,10 @@ mark { font-weight:600; background:none }
     $('answers').replaceChildren();
     for (const key of shuffle([target,sameStart,sameEnd])) {
       const choice = button(key,()=>answer(choice,key),'choice');
-      if (findWord) choice.innerHTML = illustratedWord(key,false);
+      if (findWord) {
+        choice.innerHTML = illustratedWord(key,false);
+        choice.setAttribute('aria-label',word(key));
+      }
       $('answers').append(choice);
     }
   }
@@ -803,6 +857,7 @@ mark { font-weight:600; background:none }
     game.onclick = () => {
       if (game.dataset.mode === mode) return;
       mode = game.dataset.mode;
+      $('wordOption').hidden = mode !== 'word';
       stopReading();
       for (const other of games) other.setAttribute('aria-pressed',game === other);
       $('learn').hidden = mode !== 'learn';

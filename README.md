@@ -25,6 +25,8 @@ Pour apprendre à lire les nombres à deux chiffres : `nombres.html`.
 
 Ouvrir [syllabes.html](syllabes.html) dans un navigateur. Les dessins et la musique de victoire sont intégrés au fichier. Le menu « Voix » permet de choisir une voix française disponible sur l’appareil.
 
+Activer **Majuscules** pour lire les lettres, les syllabes et les mots en capitales dans les trois jeux. Dans « Je trouve le mot », **Cacher les mots** laisse seulement les images au choix. Le bon mot apparaît après la réussite. Le navigateur mémorise ces deux réglages.
+
 - **Je compose** — Choisir une consonne rouge puis une voyelle bleue. La voix dit « u… pu, comme dans crépu ». On peut changer de voyelle, recommencer avec une autre consonne ou toucher directement une syllabe du tableau.
 - **Je trouve le mot** — Lire la syllabe en silence et choisir le mot qui la contient parmi trois mots illustrés.
 - **Je trouve la syllabe** — Regarder le dessin et retrouver la syllabe parmi trois propositions. Le bouton « Écouter le mot » aide à nommer l’image.
