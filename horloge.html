@@ -12,7 +12,6 @@
   --bg:#EDF2FA; --surface:#FFFFFF; --ink:#1D2742; --muted:#5A6785; --line:#D3DBEA;
   --hour:#D6372A; --hour-soft:#FBE3DF;
   --minute:#1766C9; --minute-soft:#E1EDFB;
-  --on-accent:#FFFFFF;
   --face:#FFFFFF;
   --act-s:88%; --act-l:89%; --act-l-on:80%;
   --font:"Fredoka","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;
@@ -22,7 +21,6 @@
     --bg:#11172A; --surface:#1A2238; --ink:#EEF2FB; --muted:#9BA8C4; --line:#2D3857;
     --hour:#FF8370; --hour-soft:#3B2024;
     --minute:#6AB4FF; --minute-soft:#172B4D;
-    --on-accent:#11172A;
     --face:#1A2238;
     --act-s:40%; --act-l:22%; --act-l-on:36%;
     color-scheme:dark;
@@ -32,7 +30,6 @@
   --bg:#11172A; --surface:#1A2238; --ink:#EEF2FB; --muted:#9BA8C4; --line:#2D3857;
   --hour:#FF8370; --hour-soft:#3B2024;
   --minute:#6AB4FF; --minute-soft:#172B4D;
-  --on-accent:#11172A;
   --face:#1A2238;
   --act-s:40%; --act-l:22%; --act-l-on:36%;
   color-scheme:dark;
@@ -73,24 +70,12 @@ button:focus-visible{outline:3px solid var(--ink); outline-offset:2px}
 
 /* ---------- Horloge ---------- */
 .clock-col{grid-area:clock; display:grid; gap:14px; justify-items:center}
-#dial{width:100%; max-width:540px; display:block; -webkit-user-select:none; user-select:none}
+#dial{width:100%; max-width:540px; display:block; touch-action:none; -webkit-user-select:none; user-select:none}
 #dial text{font-family:var(--font); text-anchor:middle; dominant-baseline:central; pointer-events:none}
 .rim{fill:var(--surface); stroke:var(--ink); stroke-width:5}
-#dial[data-mode="minute"] .rim{fill:var(--minute-soft)}
 .face{fill:var(--face)}
 .face-edge{fill:none; stroke:var(--ink); stroke-width:2; opacity:.35}
-#sectors path, #sectors circle{stroke:var(--face); stroke-width:2}
-#dial.plain #sectors{display:none}
-#dial.plain .rim{fill:var(--surface)}
 [hidden]{display:none !important}
-.quiet{
-  border:0; background:transparent; color:var(--muted); font-size:13px; font-weight:500;
-  display:inline-flex; align-items:center; gap:7px; padding:4px 8px; border-radius:999px;
-}
-.quiet .sw{width:26px; height:14px; border-radius:999px; background:var(--line); position:relative; transition:background .15s}
-.quiet .sw::after{content:""; position:absolute; top:2px; left:2px; width:10px; height:10px; border-radius:50%; background:var(--surface); transition:transform .15s}
-.quiet[aria-checked="true"] .sw{background:var(--muted)}
-.quiet[aria-checked="true"] .sw::after{transform:translateX(12px)}
 .tick{stroke:var(--minute); stroke-width:2; stroke-linecap:round; opacity:.6}
 .tick.big{stroke-width:4; opacity:1}
 .hnum{font-size:36px; font-weight:600; fill:var(--hour)}
@@ -99,9 +84,12 @@ button:focus-visible{outline:3px solid var(--ink); outline-offset:2px}
 .mnum{font-size:22px; font-weight:600; fill:var(--minute)}
 .hand{cursor:grab; outline:none}
 .hand:active{cursor:grabbing}
-.hand .hit{stroke:transparent; stroke-width:48; stroke-linecap:round; pointer-events:stroke; touch-action:none}
+.hand .hit{stroke:transparent; stroke-width:48; stroke-linecap:round; pointer-events:stroke}
+@media (any-pointer:coarse){
+  .hand .hit{vector-effect:non-scaling-stroke; stroke-width:52px}
+}
 .hand .stick{stroke-linecap:round; pointer-events:none}
-.hand .knob{stroke:var(--face); stroke-width:3; touch-action:none}
+.hand .knob{stroke:var(--face); stroke-width:3}
 .hand.hour .stick{stroke:var(--hour); stroke-width:13}
 .hand.hour .knob{fill:var(--hour)}
 .hand.minute .stick{stroke:var(--minute); stroke-width:7}
@@ -110,16 +98,12 @@ button:focus-visible{outline:3px solid var(--ink); outline-offset:2px}
 .cap{fill:var(--ink)}
 .cap-dot{fill:var(--face)}
 
-.controls{display:flex; flex-wrap:wrap; gap:10px; justify-content:center}
 .seg{display:inline-flex; gap:4px; padding:4px; background:var(--surface); border:2px solid var(--line); border-radius:999px}
 .seg button{
   border:0; background:transparent; border-radius:999px; padding:8px 14px;
   font-size:16px; font-weight:500; display:inline-flex; align-items:center; gap:7px;
 }
-.seg button svg{width:22px; height:22px; flex:none}
 .seg button[aria-pressed="true"]{background:var(--ink); color:var(--bg)}
-#modeHour[aria-pressed="true"]{background:var(--hour); color:var(--on-accent)}
-#modeMin[aria-pressed="true"]{background:var(--minute); color:var(--on-accent)}
 
 /* ---------- Colonne journée ---------- */
 .day-col{grid-area:day; display:grid; gap:14px; min-width:0}
@@ -203,24 +187,11 @@ button:focus-visible{outline:3px solid var(--ink); outline-offset:2px}
   </section>
 
   <section class="clock-col" aria-label="Horloge à aiguilles">
-    <svg id="dial" viewBox="-250 -250 500 500" data-mode="hour"></svg>
-    <div class="controls">
-      <div class="seg" id="modeSeg" role="group" aria-label="Aiguille suivie par le fond de l'horloge">
-        <button id="modeHour" type="button" aria-pressed="true">
-          <svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11 L15 7.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>
-          Heures
-        </button>
-        <button id="modeMin" type="button" aria-pressed="false">
-          <svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11 L11 3.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-          Minutes
-        </button>
-      </div>
-      <div class="seg" role="group" aria-label="Moment de la journée">
-        <button id="am" type="button" aria-pressed="true"><span aria-hidden="true">🌅</span>Matin</button>
-        <button id="pm" type="button" aria-pressed="false"><span aria-hidden="true">🌇</span>Après-midi</button>
-      </div>
+    <svg id="dial" viewBox="-250 -250 500 500"></svg>
+    <div class="seg" role="group" aria-label="Moment de la journée">
+      <button id="am" type="button" aria-pressed="true"><span aria-hidden="true">🌅</span>Matin</button>
+      <button id="pm" type="button" aria-pressed="false"><span aria-hidden="true">🌇</span>Après-midi</button>
     </div>
-    <button class="quiet" id="bgToggle" type="button" role="switch" aria-checked="true"><span class="sw" aria-hidden="true"></span>Planning dans l'horloge</button>
   </section>
 
   <section class="day-col" aria-label="Ma journée">
@@ -356,21 +327,16 @@ function loadDay(d) {
   DAY = [{ act:DODO, from:0, to:ACTS[0].start },
     ...ACTS.slice(0, -1).map(a => ({ act:a, from:a.start, to:a.end })),
     { act:DODO, from:DODO.start, to:1440 }];
-  sectorKey = ''; sceneKey = '';
+  sceneKey = '';
   buildChips();
 }
 const actAt = t => DAY.find(s => t >= s.from && t < s.to).act;
-const segmentsIn = (a, b) => DAY.filter(s => s.to > a && s.from < b)
-  .map(s => ({ act:s.act, from:Math.max(s.from, a), to:Math.min(s.to, b) }));
 const hm = t => `<b class="h">${Math.floor(t / 60)}</b>:<b class="m">${pad(t % 60)}</b>`;
 
 /* ================= État ================= */
 let t = H(7, 20);        // minutes depuis minuit
-let mode = 'hour';       // 'hour' : le fond montre la demi-journée — 'minute' : l'heure en cours
 let playing = null;
-let sectorKey = '', sceneKey = '';
-let plain = false;       // true : fond uni, sans le planning dans l'horloge
-try { plain = localStorage.getItem('horloge-fond') === 'uni'; } catch (e) {}
+let sceneKey = '';
 
 /* ================= Cadran ================= */
 const dial = $('#dial');
@@ -379,7 +345,7 @@ const EMO = 'font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans
 const em = (e, x, y, size = 24) => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" ${EMO}>${e}</text>`;
 
 (function buildDial() {
-  let s = `<circle class="rim" r="245"/><circle class="face" r="196"/><g id="sectors"></g><circle class="face-edge" r="196"/>`;
+  let s = `<circle class="rim" r="245"/><circle class="face" r="196"/><circle class="face-edge" r="196"/>`;
   for (let i = 0; i < 60; i++) {
     const big = i % 5 === 0;
     s += `<line class="tick${big ? ' big' : ''}" y1="-199" y2="${big ? -210 : -205}" transform="rotate(${i * 6})"/>`;
@@ -390,40 +356,17 @@ const em = (e, x, y, size = 24) => `<text x="${x}" y="${y}" font-size="${size}" 
     s += `<text class="hnum" x="${hx}" y="${hy}">${i === 0 ? 12 : i}</text>`;
     if (i > 0) s += `<text class="h24" x="${ix}" y="${iy}">${12 + i}</text>`;
   }
-  s += `<g id="hHand" class="hand hour" tabindex="0" role="slider" aria-label="Petite aiguille : les heures">
-          <line class="hit" y1="0" y2="-108"/><line class="stick" y1="22" y2="-96"/><circle class="knob" cy="-96" r="11.5"/>
+  // La petite aiguille reste accessible quand les deux se superposent.
+  s += `<g id="mHand" class="hand minute" tabindex="0" role="slider" aria-label="Grande aiguille : les minutes">
+          <line class="hit" y1="0" y2="-186"/><line class="stick" y1="26" y2="-186"/><circle class="knob" cy="-186" r="13"/>
         </g>
-        <g id="mHand" class="hand minute" tabindex="0" role="slider" aria-label="Grande aiguille : les minutes">
-          <line class="hit" y1="0" y2="-196"/><line class="stick" y1="26" y2="-186"/><circle class="knob" cy="-186" r="10"/>
+        <g id="hHand" class="hand hour" tabindex="0" role="slider" aria-label="Petite aiguille : les heures">
+          <line class="hit" y1="0" y2="-96"/><line class="stick" y1="22" y2="-96"/><circle class="knob" cy="-96" r="15"/>
         </g>
         <circle class="cap" r="13"/><circle class="cap-dot" r="4"/>`;
   dial.innerHTML = s;
 })();
-const sectorsG = $('#sectors'), hHand = $('#hHand'), mHand = $('#mHand');
-
-function drawSectors() {
-  const cur = actAt(t);
-  const [a, b] = mode === 'hour' ? (t >= 720 ? [720, 1440] : [0, 720]) : [Math.floor(t / 60) * 60, Math.floor(t / 60) * 60 + 60];
-  const key = progKey + mode + a + cur.id;
-  if (key === sectorKey) return;
-  sectorKey = key;
-  const segs = segmentsIn(a, b);
-  let shapes = '', icons = '';
-  for (const g of segs) {
-    const a0 = (g.from - a) / (b - a) * 360, a1 = (g.to - a) / (b - a) * 360, span = a1 - a0;
-    const fill = `fill:hsl(${g.act.hue} var(--act-s) var(${g.act === cur ? '--act-l-on' : '--act-l'}))`;
-    if (span > 359.9) shapes += `<circle r="196" style="${fill}"/>`;
-    else {
-      const [x0, y0] = pol(196, a0), [x1, y1] = pol(196, a1);
-      shapes += `<path d="M0,0 L${x0},${y0} A196,196 0 ${span > 180 ? 1 : 0} 1 ${x1},${y1} Z" style="${fill}"/>`;
-    }
-    if (span >= 14) {
-      const [x, y] = pol(80, span > 359.9 ? 180 : (a0 + a1) / 2);
-      icons += em(g.act.icon, x, y, span >= 24 ? 32 : 24);
-    }
-  }
-  sectorsG.innerHTML = shapes + icons;
-}
+const hHand = $('#hHand'), mHand = $('#mHand');
 
 /* ================= Rendu ================= */
 function render() {
@@ -435,17 +378,11 @@ function render() {
   mHand.setAttribute('aria-valuenow', m); mHand.setAttribute('aria-valuemin', 0); mHand.setAttribute('aria-valuemax', 59);
   mHand.setAttribute('aria-valuetext', `${m} minutes`);
   dial.classList.toggle('pm', t >= 720);
-  dial.dataset.mode = mode;
-  dial.classList.toggle('plain', plain);
-  $('#bgToggle').setAttribute('aria-checked', !plain);
-  $('#modeSeg').hidden = plain;
   $('#dH').textContent = pad(h); $('#dM').textContent = pad(m);
   $('#spoken').innerHTML = `Il est <b class="h">${h} heure${h > 1 ? 's' : ''}</b>${m ? ` <b class="m">${pad(m)}</b>` : ''}`;
   $('#am').setAttribute('aria-pressed', t < 720); $('#pm').setAttribute('aria-pressed', t >= 720);
-  $('#modeHour').setAttribute('aria-pressed', mode === 'hour'); $('#modeMin').setAttribute('aria-pressed', mode === 'minute');
   document.querySelectorAll('#daySeg button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.day === day));
   $('#dayNote').innerHTML = `${DAYS[day].name} <span>· ${P.note}</span>`;
-  drawSectors();
   if (progKey + cur.id !== sceneKey) {
     sceneKey = progKey + cur.id;
     const sc = $('#scene');
@@ -466,7 +403,6 @@ const setT = v => {                     // passer minuit change le jour (dans un
   t = ((v % 1440) + 1440) % 1440;
   render();
 };
-const setMode = v => { mode = v; };
 
 /* ================= Faire tourner les aiguilles ================= */
 function svgPoint(e) {
@@ -474,71 +410,76 @@ function svgPoint(e) {
   return { x:(e.clientX - r.left) / r.width * 500 - 250, y:(e.clientY - r.top) / r.height * 500 - 250 };
 }
 const angleOf = p => (Math.atan2(p.x, -p.y) * 180 / Math.PI + 360) % 360;
-function nearHand(p) {
-  const r = Math.hypot(p.x, p.y), ang = angleOf(p);
-  const off = a => { let d = Math.abs(ang - a) % 360; if (d > 180) d = 360 - d; return d * Math.PI / 180 * r; };
-  const nh = r < 122 && off((t % 720) / 2) < 26, nm = r < 208 && off((t % 60) * 6) < 26;
-  if (nh && nm) return r > 110 ? 'minute' : 'hour';
-  return nm ? 'minute' : nh ? 'hour' : null;
+function moveHand(which, angle) {
+  const turn = which === 'minute' ? 60 : 720;
+  const target = Math.round(angle * turn / 360 / 5) * 5;
+  let delta = target % turn - t % turn;
+  if (delta > turn / 2) delta -= turn;
+  if (delta < -turn / 2) delta += turn;
+  if (delta) setT(t + delta);
 }
-function moveHand(which, p) {
-  const ang = angleOf(p);
-  if (which === 'minute') {
-    let d = (Math.round(ang / 30) * 5) % 60 - t % 60;
-    if (d > 30) d -= 60; if (d < -30) d += 60;
-    setT(t + d);
-  } else {
-    let d = (Math.round(ang * 2 / 5) * 5) % 720 - t % 720;
-    if (d > 360) d -= 720; if (d < -360) d += 720;
-    setT(t + d);
-  }
-}
-let drag = null, swallowClick = false;
+let drag = null;
 dial.addEventListener('pointerdown', e => {
-  const which = nearHand(svgPoint(e));
-  if (!which) return;
-  e.preventDefault(); stopPlay();
-  drag = which; swallowClick = true; setMode(which);
-  dial.setPointerCapture(e.pointerId);
-  moveHand(which, svgPoint(e));
-});
-dial.addEventListener('pointermove', e => { if (drag) moveHand(drag, svgPoint(e)); });
-const endDrag = () => { drag = null; };
-dial.addEventListener('pointerup', endDrag);
-dial.addEventListener('pointercancel', endDrag);
-dial.addEventListener('click', e => {             // toucher un chiffre : l'aiguille y va
-  if (swallowClick) { swallowClick = false; return; }
+  if (drag || !e.isPrimary || e.button !== 0) return;
   const p = svgPoint(e), r = Math.hypot(p.x, p.y);
-  if (r > 248 || r < 20) return;
-  stopPlay();
-  const which = r > 196 ? 'minute' : 'hour';
-  setMode(which); moveHand(which, p);
+  if (r < 25 || r > 248) return;
+  const hand = e.target.closest('.hand');
+  const which = hand === hHand ? 'hour' : hand === mHand ? 'minute' : null;
+  const angle = which === 'hour' ? (t % 720) / 2 : (t % 60) * 6;
+  // Garder le décalage entre le doigt et l'aiguille pour éviter un saut à la prise.
+  drag = { id:e.pointerId, which, offset:angle - angleOf(p), x:e.clientX, y:e.clientY, moved:false };
+  if (hand) stopPlay();
+  dial.setPointerCapture(e.pointerId);
 });
-function handKeys(el, which, step) {
+function trackPointer(e) {
+  if (drag?.id !== e.pointerId) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+  drag.moved = true;
+  if (!drag.which) return;
+  const p = svgPoint(e);
+  if (Math.hypot(p.x, p.y) < 25) return;
+  moveHand(drag.which, (angleOf(p) + drag.offset + 360) % 360);
+}
+dial.addEventListener('pointermove', trackPointer);
+dial.addEventListener('pointerup', e => {
+  if (drag?.id !== e.pointerId) return;
+  trackPointer(e);
+  if (!drag.moved) {
+    const p = svgPoint(e), r = Math.hypot(p.x, p.y);
+    // Un appui sur un chiffre rouge reste possible sous la grande aiguille.
+    const onHours = r >= 150 && r <= 172;
+    if (!drag.which || onHours) {
+      stopPlay();
+      const angle = angleOf(p);
+      moveHand(r > 196 ? 'minute' : 'hour', onHours ? Math.round(angle / 30) * 30 : angle);
+    }
+  }
+  drag = null;
+});
+function cancelDrag(e) {
+  if (drag?.id === e.pointerId) drag = null;
+}
+dial.addEventListener('pointercancel', cancelDrag);
+dial.addEventListener('lostpointercapture', cancelDrag);
+function handKeys(el, step) {
   el.addEventListener('keydown', e => {
     const d = { ArrowRight:1, ArrowUp:1, ArrowLeft:-1, ArrowDown:-1 }[e.key];
     if (!d) return;
-    e.preventDefault(); stopPlay(); setMode(which); setT(t + d * step);
+    e.preventDefault(); stopPlay(); setT(t + d * step);
   });
 }
-handKeys(hHand, 'hour', 60); handKeys(mHand, 'minute', 5);
+handKeys(hHand, 60); handKeys(mHand, 5);
 
 /* ================= Boutons ================= */
-const bind = (id, fn) => $(id).addEventListener('click', () => { stopPlay(); fn(); render(); });
-bind('#hUp',   () => { setMode('hour');   setT(t + 60); });
-bind('#hDown', () => { setMode('hour');   setT(t - 60); });
+const bind = (id, fn) => $(id).addEventListener('click', () => { stopPlay(); fn(); });
+bind('#hUp',   () => setT(t + 60));
+bind('#hDown', () => setT(t - 60));
 // les flèches des minutes avancent de 5 en 5, en se calant sur 0, 5, 10… (7 h 22 → 7 h 25 ou 7 h 20)
-bind('#mUp',   () => { setMode('minute'); setT(t + 5 - t % 5); });
-bind('#mDown', () => { setMode('minute'); setT(t - (t % 5 || 5)); });
+bind('#mUp',   () => setT(t + 5 - t % 5));
+bind('#mDown', () => setT(t - (t % 5 || 5)));
 bind('#am', () => { if (t >= 720) setT(t - 720); });
 bind('#pm', () => { if (t < 720) setT(t + 720); });
-bind('#modeHour', () => setMode('hour'));
-bind('#modeMin',  () => setMode('minute'));
-$('#bgToggle').addEventListener('click', () => {
-  plain = !plain;
-  try { localStorage.setItem('horloge-fond', plain ? 'uni' : 'planning'); } catch (e) {}
-  render();
-});
+
 /* ================= Lire l'heure à voix haute (seulement sur demande) ================= */
 const NUM = ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze',
   'douze', 'treize', 'quatorze', 'quinze', 'seize'];
@@ -950,11 +891,9 @@ const SCENES = {
 function start(data = {}) {
   loadDay(Number.isInteger(data.day) && data.day >= 0 && data.day < 7 ? data.day : new Date().getDay());
   t = Number.isFinite(data.t) ? data.t : ACTS[0].start;
-  if (data.mode === 'hour' || data.mode === 'minute') mode = data.mode;
-  if (typeof data.plain === 'boolean') plain = data.plain;
   render();
 }
-window.claude?.hot?.snapshot?.(() => ({ t, mode, plain, day }));
+window.claude?.hot?.snapshot?.(() => ({ t, day }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 </script>
 

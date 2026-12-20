@@ -4,9 +4,9 @@ La page d'accueil (`index.html`) mène aux deux ateliers ci-dessous.
 
 ## Quelle heure est-il ?
 
-Une horloge pour apprendre à lire l'heure, avec le planning de la journée dessiné dedans.
+Une horloge pour apprendre à lire l'heure au fil de la journée.
 
-- On tourne la petite aiguille (heures) et la grande aiguille (minutes), ou on utilise les flèches de l'horloge digitale.
+- Avec le doigt ou la souris, on fait glisser le rond rouge de la petite aiguille (heures) ou le rond bleu de la grande (minutes). On peut aussi toucher les chiffres du cadran ou utiliser les flèches de l'horloge digitale.
 - La scène dessinée et la frise montrent ce qu'on fait à ce moment-là.
 - Le bouton « Lire l'heure » dit l'heure affichée à voix haute (seulement quand on appuie dessus).
 - Le choix du jour change le planning : école du lundi au vendredi, centre aéré le mercredi, courses le samedi, jeux à la maison le dimanche. Passer minuit fait passer au jour suivant.
