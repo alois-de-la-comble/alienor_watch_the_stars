@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lire les syllabes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap">
+<style>
+:root {
+  --bg:#f4f2ff; --paper:#fff; --ink:#302950; --muted:#716b8b; --line:#e4dff4;
+  --purple:#7047de; --deep:#5434b7; --lilac:#f2edff; --key:#f6f5fc;
+  --red:#d93757; --pink:#fff0f2; --rose:#ffc3cd;
+  --blue:#2266da; --sky:#eaf4ff; --azure:#bad9ff;
+  --green:#117957; --mint:#e1f9ec;
+  --rounded:"Fredoka",ui-rounded,"Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark) {
+  :root {
+    color-scheme:dark;
+    --bg:#19172e; --paper:#272340; --ink:#f6f3ff; --muted:#c0b9da; --line:#413a60;
+    --purple:#bca2ff; --deep:#c4acff; --lilac:#443966; --key:#332e50;
+    --red:#ff8fa3; --pink:#502937; --rose:#863b54;
+    --blue:#85bdff; --sky:#203961; --azure:#3a5786;
+    --green:#86edbe; --mint:#17453d;
+  }
+}
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body {
+  margin:0; color:var(--ink); background:var(--bg); font:700 16px "Nunito",system-ui,sans-serif;
+  padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+  -webkit-tap-highlight-color:transparent;
+}
+button,select,a { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation }
+button,select { padding:0; background:none; border:none }
+button:disabled { cursor:default; opacity:.5 }
+button:focus-visible,select:focus-visible,a:focus-visible { outline:3px solid var(--ink); outline-offset:3px }
+button,a { transition:transform .14s, box-shadow .14s, background .15s }
+@media (hover:hover) {
+  button:enabled:hover,a:hover { transform:translateY(-2px); filter:brightness(.97) }
+}
+button:enabled:active,a:active { transform:translateY(2px); box-shadow:none }
+h1,h2,p { margin:0 }
+.icon { width:23px; height:23px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+.wrap { max-width:1100px; margin:auto }
+header,.brand,.voice,nav,nav button,.action,.home,.section-title,.keys h2,.actions,.stars {
+  display:flex; align-items:center; justify-content:center; gap:10px
+}
+header { justify-content:space-between; margin-bottom:18px }
+.brand { gap:16px }
+.home,.voice { background:var(--paper); border:2px solid var(--line); border-radius:16px; height:46px; color:var(--deep) }
+.home { width:46px; box-shadow:0 2px var(--line) }
+h1 { font:600 clamp(26px,3vw,36px)/1.1 var(--rounded); letter-spacing:-.02em }
+.r { color:var(--red) }
+.b { color:var(--blue) }
+.rays { margin-left:-13px; align-self:flex-start; width:30px; height:32px; color:#ffb625; stroke-width:3 }
+.voice { font-size:15px; padding:0 12px; gap:8px; color:var(--muted) }
+.voice svg { color:var(--purple) }
+.voice select { max-width:174px; color:var(--ink); font-weight:800; text-overflow:ellipsis }
+.voice option { background:var(--paper) }
+nav { background:var(--paper); padding:6px; border-radius:22px; box-shadow:0 2px 0 var(--line); gap:6px; margin-bottom:20px }
+nav button { flex:1; min-height:50px; border-radius:16px; font:500 20px/1.1 var(--rounded); color:var(--muted) }
+nav button[aria-pressed=true],.primary {
+  background:#7047de; color:white; box-shadow:0 3px 0 #5334b3
+}
+nav button[aria-pressed=false]:hover { background:var(--key); color:var(--deep) }
+nav .icon { width:26px; height:26px }
+#learn { display:grid; grid-template-columns:minmax(0, .95fr) minmax(0, 1fr); gap:20px }
+.panel {
+  background:var(--paper); border-radius:28px; padding:clamp(18px,2.1vw,28px); border:2px solid var(--line);
+  box-shadow:0 5px 0 var(--line),0 12px 30px -20px #48337f44
+}
+.composer,.table { display:flex; flex-direction:column; gap:18px }
+.composer { justify-content:space-between }
+.stage { display:flex; justify-content:space-evenly; align-items:center; gap:6px; min-height:156px; position:relative }
+.letters { display:flex; align-items:center; gap:8px }
+.tile {
+  width:clamp(66px,6.8vw,82px); height:clamp(90px,9vw,108px); display:grid; place-items:center;
+  font:600 clamp(68px,7vw,86px)/1 var(--rounded); padding-bottom:.1em;
+  border:3px solid; border-radius:22px; background:var(--soft); box-shadow:0 4px var(--edge)
+}
+.r { --soft:var(--pink); --edge:var(--rose) }
+.b { --soft:var(--sky); --edge:var(--azure) }
+.tile:empty { border-style:dashed; box-shadow:none }
+.plus { color:var(--muted); font:500 34px var(--rounded) }
+.link { font:500 17px/1.15 var(--rounded); text-align:center; color:var(--muted) }
+.link svg { display:block; margin:4px auto 0; width:54px; height:24px; color:var(--purple); stroke-width:2.5 }
+.example { text-align:center; width:34%; position:relative }
+.picture { display:block; width:100%; height:120px; overflow:visible }
+.word { font:500 36px/1.1 var(--rounded) }
+.example .word { font-size:clamp(24px,2.5vw,32px) }
+mark { font-weight:600; background:none }
+.hint { color:var(--muted); width:44%; text-align:center; font-size:19px; text-wrap:balance }
+.keys { border-top:2px dashed var(--line); padding-top:16px }
+.keys h2 { justify-content:flex-start; font:500 20px/1 var(--rounded); gap:9px; margin-bottom:12px }
+.num { display:grid; place-items:center; background:currentColor; border-radius:50%; width:25px; height:25px; font-size:16px }
+.num span { color:var(--paper) }
+.pad { display:grid; gap:10px; grid-template-columns:repeat(5,minmax(0,1fr)) }
+#vowels { grid-template-columns:repeat(6,minmax(0,1fr)) }
+.pad button {
+  height:clamp(48px,6.7vh,62px); border:2px solid var(--edge); border-radius:15px;
+  background:var(--soft); box-shadow:0 3px var(--edge); font:600 34px/1 var(--rounded); padding-bottom:4px
+}
+.pad button[aria-pressed=true] { background:var(--tone); color:var(--paper); border-color:var(--tone); box-shadow:0 3px color-mix(in srgb,var(--tone) 80%,black) }
+.keys.r { --tone:var(--red) }
+.keys.b { --tone:var(--blue) }
+.actions { margin-top:4px }
+.action { border-radius:16px; font:500 19px/1.2 var(--rounded); padding:0 20px; min-height:50px }
+.actions .primary { flex:1.4 }
+.secondary { background:var(--key); border:2px solid var(--line); box-shadow:0 3px var(--line); flex:1 }
+.section-title { justify-content:flex-start; font:600 23px/1.2 var(--rounded) }
+.section-title .icon { color:var(--purple); width:25px; height:25px }
+.table { gap:13px }
+#board {
+  display:grid; flex:1; grid-template-columns:32px repeat(6,minmax(0,1fr));
+  grid-template-rows:32px repeat(10,minmax(39px,1fr)); gap:7px; font:500 24px/1 var(--rounded)
+}
+.head { display:grid; place-items:center; font-weight:600; border-radius:10px; font-size:22px }
+.head.on { background:var(--soft) }
+.cell { border-radius:12px; background:var(--key); padding-bottom:3px }
+.cell.row { background:var(--pink) }
+.cell.col { background:var(--sky) }
+.cell[aria-pressed=true] { background:#7047de; color:#fff; box-shadow:0 3px #5031b0; font-weight:600 }
+.cell:enabled:hover { outline:2px solid var(--purple) }
+.caption { color:var(--muted); display:flex; justify-content:center; align-items:center; gap:8px; font-size:15px }
+.caption .icon { width:20px; height:20px }
+#warning { text-align:center; margin:12px auto; color:var(--red) }
+/* Défis */
+#quiz { position:relative; text-align:center; max-width:900px; margin:auto; overflow:hidden }
+.stars { color:var(--line); margin-bottom:14px }
+.stars svg { width:32px; height:32px; fill:var(--key) }
+.stars .won { fill:#ffcf44; stroke:#ee9b20 }
+#instruction { font:600 clamp(23px,3vw,30px)/1.2 var(--rounded); text-wrap:balance }
+#question { min-height:200px; display:grid; place-content:center; justify-items:center; gap:6px; padding:12px 0 18px }
+#question .picture { height:154px; width:200px }
+#listen { color:var(--deep); background:var(--lilac); min-height:38px; font-size:16px }
+#prompt { font:600 108px/1.15 var(--rounded); padding:0 .55em .13em; border-radius:32px; background:var(--lilac) }
+#answers { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; max-width:740px; margin:auto }
+.choice {
+  display:grid; justify-items:center; align-content:center; gap:8px; padding:14px 6px;
+  background:var(--key); border:3px solid var(--line); border-radius:22px; box-shadow:0 4px var(--line);
+  font:600 clamp(42px,6vw,78px)/1.3 var(--rounded)
+}
+.choice:hover { border-color:var(--purple) }
+.choice .word { font-size:clamp(24px,3vw,34px) }
+.choice .picture { height:130px }
+.choice:disabled { opacity:.65 }
+.choice.right { border-color:var(--green); background:var(--mint); opacity:1; box-shadow:0 4px var(--green) }
+.choice.wrong { border-color:var(--rose); background:var(--pink); animation:shake .3s }
+.result { display:flex; align-items:center; justify-content:center; gap:18px; min-height:64px; margin-top:18px }
+#message { font:500 23px/1.25 var(--rounded); color:var(--muted) }
+#message.success { color:var(--green) }
+.confetti { position:absolute; pointer-events:none; top:-20px; width:10px; height:16px; border-radius:4px; animation:fall 1.6s ease-in both }
+.pop { animation:pop .42s ease-out }
+@keyframes pop { 0% { transform:scale(.7) } 60% { transform:scale(1.09) } }
+@keyframes shake { 25%,75% { transform:translateX(-4px) } 50% { transform:translateX(4px) } }
+@keyframes fall { to { top:105%; transform:translateX(40px) rotate(540deg) } }
+@media (max-width:980px) {
+  .panel { padding:18px }
+  #learn { gap:14px }
+  .pad { gap:8px }
+  .letters { gap:4px }
+  .tile { width:60px; font-size:60px; height:84px; border-radius:16px }
+  .link { font-size:15px }
+  .actions .action { padding:0 10px }
+  #board { gap:5px }
+}
+@media (min-width:801px) and (max-height:800px) {
+  body { padding-block:12px 16px }
+  header,nav { margin-bottom:13px }
+  .panel { padding:18px 22px }
+  .composer { gap:13px }
+  .table { gap:10px }
+  #board { gap:5px 7px; grid-template-rows:28px repeat(10,minmax(36px,1fr)) }
+  .keys { padding-top:12px }
+  .stage { min-height:138px }
+  .picture { height:104px }
+  #question { min-height:156px }
+  #question .picture { height:116px }
+  .choice .picture { height:108px }
+}
+@media (max-width:800px) {
+  .wrap { max-width:620px }
+  #learn { grid-template-columns:100%; gap:20px }
+  nav button { font-size:16px; gap:5px }
+  .voice label,.rays { display:none }
+  .voice select { max-width:112px }
+  .stage { min-height:140px }
+  .picture { height:110px }
+  .tile { width:70px }
+  .choice .picture { height:110px }
+}
+@media (max-width:560px) {
+  body { padding:12px 10px 24px }
+  header { gap:4px; margin:0 2px 12px }
+  .brand { gap:8px }
+  h1 { font-size:clamp(19px,5.6vw,26px) }
+  .home,.voice { height:40px; border-radius:13px }
+  .home { width:40px }
+  .voice { padding:0 6px; gap:3px; font-size:13px }
+  .voice select { max-width:72px }
+  .voice svg { width:18px }
+  nav { padding:4px; gap:3px; margin-bottom:14px; border-radius:18px }
+  nav button { flex-direction:column; font-size:15px; padding:7px 3px; border-radius:14px; text-wrap:balance }
+  nav .icon { width:22px; height:22px }
+  .panel { border-radius:22px; padding:14px }
+  .composer { gap:14px }
+  .stage { min-height:124px; gap:4px }
+  .tile { width:14vw; height:19vw; font-size:14vw }
+  .plus { font-size:23px }
+  .example { width:36% }
+  .picture { height:92px }
+  .example .word { font-size:5.6vw }
+  .link { font-size:13px }
+  .link svg { width:42px }
+  .keys { padding-top:12px }
+  .keys h2 { font-size:18px; margin-bottom:10px }
+  .pad { gap:9px 6px }
+  .pad button { height:48px; font-size:29px; border-radius:12px }
+  .action { font-size:17px; min-height:46px; gap:6px }
+  .section-title { font-size:21px }
+  #board { font-size:21px; grid-template-columns:22px repeat(6,minmax(0,1fr)); grid-template-rows:30px repeat(10,44px); gap:4px }
+  .head { font-size:19px }
+  .cell { border-radius:9px }
+  .caption { font-size:14px }
+  #answers { gap:6px }
+  .choice { padding:12px 2px; border-width:2px; border-radius:15px }
+  .choice .picture { height:22vw }
+  .choice .word { font-size:4.2vw }
+  .result { flex-direction:column; gap:12px }
+  #message { font-size:20px }
+  #prompt { font-size:82px }
+  #question { min-height:168px }
+}
+@media (prefers-reduced-motion:reduce) {
+  * { animation:none !important; transition:none !important }
+  .confetti { display:none }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5zM15 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path d="M11 3q1-2 2 0l2.5 5 5.3.8q2 .3.6 1.8l-4 4 .9 5.6q.3 2-1.6 1L12 18.6l-4.7 2.6q-1.9 1-1.6-1l.9-5.6-4-4q-1.4-1.5.6-1.8L8.5 8Z"/></symbol>
+</svg>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <a class="home" href="index.html" aria-label="Retour aux ateliers"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 11 9-8q1-1 2 0l9 8M5 9v11h5v-6h4v6h5V9"/></svg></a>
+      <h1>Lire les syllabes</h1>
+      <svg class="icon rays" viewBox="0 0 30 32" aria-hidden="true"><path d="m5 11 3-8m3 13 10-9m-6 15 10-1"/></svg>
+    </div>
+    <div class="voice" id="voice">
+      <svg class="icon" aria-hidden="true"><use href="#sound"/></svg>
+      <label for="voices">Voix</label><select id="voices"></select>
+    </div>
+  </header>
+  <nav aria-label="Choisir un jeu">
+    <button aria-pressed="true" data-mode="learn">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5a3 3 0 1 1 5 0h5v5a3 3 0 1 1 0 5v5h-5a3 3 0 1 0-5 0H3v-5a3 3 0 1 0 0-5Z"/></svg>
+      Je compose
+    </button>
+    <button aria-pressed="false" data-mode="word">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m4 18 5-5 3 3 5-6 4 5"/></svg>
+      Je trouve le mot
+    </button>
+    <button aria-pressed="false" data-mode="syllable">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="14" r="4"/><path d="M10 10v8M14 5v13"/><circle cx="18" cy="14" r="4"/></svg>
+      Je trouve la syllabe
+    </button>
+  </nav>
+  <main>
+    <div id="learn">
+      <section class="panel composer" aria-label="Composer une syllabe">
+        <div class="stage" id="stage" aria-live="polite">
+          <div class="letters"><span class="tile r" id="first"></span><span class="plus">+</span><span class="tile b" id="last"></span></div>
+          <div id="link" class="link">comme<br>dans
+            <svg class="icon" viewBox="0 0 54 24" aria-hidden="true"><path d="M3 3Q19 27 50 7M38 5l12 2-4 12"/></svg>
+          </div>
+          <div class="example" id="example"></div>
+          <p class="hint" id="hint"></p>
+        </div>
+        <div class="keys r">
+          <h2><span class="num"><span>1</span></span>Consonnes</h2>
+          <div class="pad" id="consonants" role="group" aria-label="Consonnes"></div>
+        </div>
+        <div class="keys b">
+          <h2><span class="num"><span>2</span></span>Voyelles</h2>
+          <div class="pad" id="vowels" role="group" aria-label="Voyelles"></div>
+        </div>
+        <div class="actions">
+          <button class="action primary" id="replay"><svg class="icon" aria-hidden="true"><use href="#sound"/></svg>Réécouter</button>
+          <button class="action secondary" id="erase">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 20H6l-4-4q-1-1 0-2L13 3q1-1 2 0l6 6q1 1 0 2l-9 9H9M8 8l8 8m-6 4h12"/></svg>Gomme
+          </button>
+        </div>
+      </section>
+      <section class="panel table" aria-label="Tableau des syllabes">
+        <h2 class="section-title">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/></svg>
+          Les 60 syllabes
+        </h2>
+        <div id="board"></div>
+        <p class="caption"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13V6a1.5 1.5 0 0 1 3 0v5q1-3 3-1 2-1 3 1 3-1 3 3v2q0 6-7 6-4 0-6-3l-4-5q0-3 3-2l2 2M5 8a6 6 0 1 1 11-2"/></svg>Touche une syllabe pour l’écouter</p>
+      </section>
+    </div>
+    <section class="panel" id="quiz" hidden>
+      <div id="stars" class="stars"></div>
+      <h2 id="instruction"></h2>
+      <div id="question">
+        <div id="prompt"></div>
+        <div id="image"></div>
+        <button class="action" id="listen"><svg class="icon" aria-hidden="true"><use href="#sound"/></svg>Écouter le mot</button>
+      </div>
+      <div id="answers"></div>
+      <div class="result">
+        <p id="message" role="status"></p>
+        <button class="action primary" id="next" hidden></button>
+      </div>
+    </section>
+    <p id="warning" role="status" hidden>La lecture à voix haute est indisponible sur cet appareil.</p>
+  </main>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const consonants = [...'rptmnsljfd'];
+  const vowels = [...'aeéiou'];
+  // Petites illustrations vectorielles sur une grille de 100 × 100.
+  const ink='#392f50', white='#fffdf8', cream='#fff1cd', pink='#ff9cac', red='#ff6268',
+    orange='#ff9943', gold='#ffcf48', green='#6ac984', teal='#36bdb4', blue='#67baff',
+    lilac='#b298f8', brown='#ad673f', skin='#ffcc97', dark='#633d38', grey='#a7acc9';
+  const path = (d,fill='none',stroke=ink,width=2.8) =>
+    `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"/>`;
+  const oval = (x,y,rx,ry,fill,stroke=ink,width=2.8) =>
+    `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"/>`;
+  const dot = (x,y,r,fill=ink,stroke='none') => oval(x,y,r,r,fill,stroke);
+  const box = (x,y,w,h,r,fill,stroke=ink) =>
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}"/>`;
+  const repeat = (n,draw) => Array.from({length:n},(_,i) => draw(i)).join('');
+  const eye = (x,y,r=3.5) => dot(x,y,r)+dot(x+1,y-1,r*.35,white);
+  const smile = (x,y) => path(`M${x-4} ${y}q4 5 8 0`);
+  const face = (x,y,w=13) => eye(x-w,y)+eye(x+w,y)+smile(x,y+5);
+  const sparkle = (x,y,s,color) => path(`M${x} ${y-s}q0 ${s} ${s} ${s}q-${s} 0 -${s} ${s}q0 -${s} -${s} -${s}q${s} 0 ${s} -${s}`,color,color,1.8);
+  const wheel = x => dot(x,73,16,ink)+dot(x,73,10,white)+dot(x,73,5,grey);
+  const ear = (x,y,c) => dot(x,y,13,c,ink)+dot(x,y,7,pink);
+  const baby = (hair,tone) => dot(20,54,8,tone,ink)+dot(80,54,8,tone,ink)+
+    oval(50,53,29,30,tone)+path('M22 48Q13 23 37 18Q71 4 80 38L78 49Q61 46 52 32Q39 47 22 48Z',hair)+
+    dot(31,64,4,pink)+dot(69,64,4,pink)+face(50,56);
+  // Chaque syllabe est associée à un mot et à son dessin.
+  const cards = {
+    ra:['rat',
+      path('M60 78C103 94 112 44 82 48C68 50 76 64 84 58','none',ink,6)+
+      path('M60 78C103 94 112 44 82 48C68 50 76 64 84 58','none',pink,3)+
+      oval(63,80,11,5,pink)+oval(33,81,10,4,pink)+
+      path('M30 64Q24 82 51 82C89 88 87 46 60 41Z','#a39cc1')+
+      oval(43,68,14,13,cream,'none')+ear(28,30,'#bdb7d7')+
+      path('M9 55C20 46 21 24 43 26C72 27 72 62 49 67Q18 76 9 55Z','#bdb7d7')+
+      path('M14 59Q27 57 42 65Q30 72 14 59',cream,'none')+
+      dot(58,31,17,'#bdb7d7',ink)+dot(58,31,11,pink)+
+      oval(11,54,5,4,ink)+eye(31,47,5)+oval(43,55,6,3.8,pink,'none')+
+      path('M22 60q5 4 8-2M18 57 6 61m14 0L10 67M56 70q-9-5-10 1t9 4', 'none',ink,1.8)+
+      path('M63 64q14 4 7 14')+path('M12 36l-5-3m10-4-3-6','none',gold,3)],
+    re:['renard',path('M16 50 9 12Q11 4 37 23Q50 19 63 23Q89 4 91 12L84 50Q95 74 50 91Q5 74 16 50Z',orange)+
+      path('M19 23 31 30 21 39ZM81 23 69 30 79 39Z',pink)+
+      path('M15 57Q41 55 50 75Q59 55 85 57Q87 75 50 89Q14 75 15 57',white,'none')+eye(34,50)+eye(66,50)+oval(50,73,7,5,ink)],
+    ré:['réveil',path('M30 80 23 91m47-11 7 11M50 14v9M45 13h10','none',ink,5)+
+      dot(22,25,14,red,ink)+dot(78,25,14,red,ink)+dot(50,53,35,red,ink)+dot(50,53,28,white,ink)+
+      path('M50 33v20l15 7','none',ink,4)+dot(50,53,4,gold,ink)],
+    ri:['riz',path('M49 48 73 7m-12 42L88 14','none',brown,4)+
+      path('M13 51Q9 37 20 34Q25 23 35 25Q47 15 57 25Q74 22 77 35Q91 37 87 51Z',white)+
+      path('M26 38l4-3m13 7 4 2m4-13 4 1m11 7 3 3','none',grey,3)+box(32,77,36,10,4,blue)+
+      path('M10 49H90C82 96 18 96 10 49Z',blue)+face(50,63)],
+    ro:['robot',path('M50 14v16M10 45v18m80-18v18','none',ink,6)+dot(50,13,7,red,ink)+
+      box(14,26,72,57,14,blue)+box(22,34,56,28,10,ink)+dot(37,48,6,gold)+dot(63,48,6,gold)+path('M40 72h20','none',white,5)],
+    ru:['ruche',path('M13 87h74M24 89v5m52-5v5','none',brown,5)+box(32,21,36,19,10,gold)+box(23,35,54,19,10,orange)+
+      box(16,49,68,20,10,gold)+box(13,65,74,20,10,orange)+path('M39 85V69a11 11 0 0 1 22 0v16Z',ink)+
+      dot(72,10,6,white,ink)+dot(83,12,6,white,ink)+oval(76,22,12,8,gold)+path('M76 15v14')+dot(69,21,2)],
+    pa:['parapluie',path('M50 9v68a10 10 0 1 1-20 0','none',ink,5)+
+      path('M6 57Q12 15 50 15T94 57Q83 45 72 57Q50 45 28 57Q17 45 6 57Z',red)+
+      path('M28 57Q30 23 50 15Q70 23 72 57Q50 45 28 57Z',gold)+path('M12 18l-3 7m78-11-3 7m-6 51-3 7','none',blue,4)],
+    pe:['peluche',ear(28,24,brown)+ear(72,24,brown)+oval(50,68,23,22,brown)+oval(50,70,14,16,cream)+
+      oval(22,65,10,14,brown)+oval(78,65,10,14,brown)+ear(30,81,brown)+ear(70,81,brown)+
+      oval(50,39,29,24,brown)+eye(39,36)+eye(61,36)+oval(50,48,12,9,cream,'none')+oval(50,44,5,3,ink)+smile(50,51)],
+    pé:['pélican',path('M26 78v10h12m10-10v10h12','none',orange,5)+
+      path('M8 52Q24 57 42 52C51 49 27 15 53 12Q69 9 70 31L61 45C74 85 29 99 8 52Z',white)+
+      path('M54 33Q80 28 95 39Q84 75 54 33Z',orange)+path('M56 35 93 39')+eye(56,24)+path('M17 60q23 20 32-2Q37 51 17 60',grey)],
+    pi:['pirate',dot(78,63,8,gold,ink)+dot(50,52,34,skin,ink)+path('M16 38Q21 2 62 17Q83 20 84 38ZM82 33l12-5-5 23Z',red)+
+      dot(34,27,3,white)+dot(47,22,3,white)+dot(60,28,3,white)+eye(35,51)+path('M21 39 80 56')+dot(64,52,11)+smile(48,68)],
+    po:['pot',path('M20 33H80L71 87H29Z','#d87854')+box(14,21,72,18,4,orange)+oval(50,22,36,8,orange)+oval(50,22,28,4,brown,'none')+face(50,59)],
+    pu:['crépu',baby(dark,'#b86f4a')+
+      path('M17 49Q6 48 12 35Q4 27 17 21Q14 10 28 11Q33 1 43 7Q52 0 60 8Q73 3 76 15Q91 13 87 26Q97 32 88 41Q89 52 78 49Q72 44 73 36Q66 44 58 38Q50 46 42 37Q36 42 29 38Q28 52 17 49Z','#462e35')+
+      path('M21 28q-2-9 8-7m8 6q0-12 10-7m10 5q-1-11 9-7m6 11q9-4 9 5','none','#885242',4)],
+    ta:['tapis',path('M10 24v52m80-52v52','none',gold,9)+repeat(6,i=>path(`M4 ${25+i*10}h92`,'none',brown,3))+
+      box(13,17,74,66,2,red)+box(20,24,60,52,2,gold)+path('M50 29 75 50 50 71 25 50Z',teal)+dot(50,50,9,pink,ink)],
+    te:['tenue',path('M35 10Q50 23 65 10L88 27 77 40 68 35V55H32V35L23 40 12 27Z',gold)+
+      path('M32 59H68L74 90H55L50 76 45 90H26Z',blue)+path('M32 46h36','none',red,6)+dot(56,31,5,red)],
+    té:['téléphone',box(26,7,48,86,10,ink)+box(30,16,40,63,3,blue)+dot(50,86,3,white)+
+      path('M36 35Q31 32 40 26l7 10-4 5q4 9 12 12l5-4 6 9Q56 74 36 35Z',green)+path('M16 31q-9 9 0 20M84 31q9 9 0 20')],
+    ti:['tigre',ear(23,24,orange)+ear(77,24,orange)+oval(50,54,39,34,orange)+
+      path('M44 21l6 19 6-19M27 27l11 11-2-15M73 27 62 38l2-15M12 49l13 6-13 3m76-9-13 6 13 3',ink)+
+      oval(50,70,22,14,cream,'none')+eye(33,49,4)+eye(67,49,4)+oval(50,61,6,4,ink)+path('M50 65v5q-6 7-10 0m10 0q6 7 10 0')],
+    to:['tomate',oval(50,56,39,34,red)+path('M48 24 26 15 36 28 21 35 44 34 49 45 58 32 80 35 66 26 76 17 55 23 57 9 49 10Z',green)+
+      path('M22 54q0-6 6-9','none',white,5)+face(53,61)],
+    tu:['tulipe',path('M50 49v41','none',green,7)+
+      path('M50 88Q19 89 15 58Q44 59 50 88Q52 60 84 54Q82 87 50 88Z',green)+
+      path('M24 12 40 24 50 7 60 24 76 12Q82 56 50 56Q18 56 24 12Z',red)+path('M26 15Q54 28 53 54M74 15Q57 25 50 39')],
+    ma:['magie',path('M12 80 59 34 68 43 21 89Z',lilac)+path('M45 47 59 34 68 43 54 56Z',white)+
+      path('M65 6 73 20 90 19 80 33 86 49 69 44 55 54 55 37 41 27 58 22Z',gold)+
+      sparkle(24,28,10,teal)+sparkle(69,73,9,pink)+sparkle(36,9,4,orange)],
+    me:['melon',dot(39,44,31,'#afdb77',ink)+oval(39,44,17,31,'none',green)+path('M39 13v59M39 13q0-9 10-9')+
+      path('M22 66 93 43Q97 107 22 66Z',green)+path('M26 65 90 44Q84 91 26 65Z',orange)+path('M51 62l4 4m7-8 2 4m7-9 3 3','none',cream,3)],
+    mé:['médaille',path('M16 9H39L64 51H39Z',blue)+path('M84 9H61L36 51H61Z',red)+dot(50,63,29,gold,ink)+dot(50,63,21,gold,orange)+path('M43 58l8-6v22m-8 0h16','none',ink,5)],
+    mi:['micro',path('M25 81q-14 10-17-2M16 75 47 30 69 52 25 84Z',grey)+dot(65,34,25,lilac,ink)+
+      path('M45 18 81 53M37 56l8 7M54 26l15-14m-7 22 19-16M70 42l18-15M78 50l10-9')+dot(35,67,3,red)],
+    mo:['moto',wheel(23)+wheel(77)+path('M24 72 43 47 65 44 51 73Z',red)+path('M77 73 60 25H49M23 45h20','none',ink,6)+
+      path('M12 43 34 47Q47 27 62 39L65 50H41L28 62Z',red)+dot(72,38,7,gold,ink)+box(39,56,17,15,4,grey)],
+    mu:['mur',box(8,16,84,68,2,'#ff9061')+path('M9 33H91M9 50H91M9 67H91M36 17v16m28-16v16M22 33v17m28-17v17m28-17v17M36 50v17m28-17v17M22 67v17m28-17v17m28-17v17','none',cream,4)],
+    na:['navire',path('M50 10v60M50 10l21 6-21 7Z',red)+path('M44 21 15 57H44ZM56 28v29h27Z',cream)+
+      path('M7 64H93L76 85H23Z',red)+repeat(3,i=>dot(34+i*16,74,4,white,ink))+path('M9 88q10-8 20 0t20 0t20 0t20 0','none',blue,6)],
+    ne:['neveu',path('M17 94Q22 73 50 73T83 94',teal)+baby(brown,skin)+path('M17 40Q18 7 50 7T82 35Z',gold)+path('M17 40 77 30 94 35Q84 43 17 40Z',orange)],
+    né:['nénuphar',path('M48 66 85 51C55 32 4 43 5 66C6 93 97 95 94 62Z',green)+
+      path('M49 65Q23 65 15 32L35 40 34 22 45 32 50 12 61 32 70 21 68 40 87 30Q77 64 49 65Z',pink)+
+      path('M50 65Q37 44 17 34M50 65Q60 43 85 33M43 51l7-21 8 21')+dot(50,55,7,gold,ink)],
+    ni:['nid',oval(50,59,41,20,brown)+oval(30,47,14,20,white)+oval(68,43,15,21,blue)+oval(49,42,15,22,cream)+
+      path('M6 48Q50 68 94 48Q87 87 50 87Q13 87 6 48Z','#d58e50')+path('M25 65l22 10m-3-7 24-5m-8 13 19-11m-65-5 7 8','none',brown,4)],
+    no:['piano',box(8,19,84,62,7,ink)+box(13,40,74,35,3,white)+repeat(6,i=>path(`M${24+i*10.4} 41v33`,'none',ink,1.5))+
+      [21,31,52,62,72].map(x=>box(x,40,5,19,1,ink)).join('')+path('M20 30h25','none',red,4)+dot(78,30,3,gold)],
+    nu:['numéro',path('M35 10Q50 29 65 10L95 33 80 49 72 43V88H28V43L20 49 5 33Z',blue)+
+      path('M39 37H61L47 70','none',white,8)+path('M15 24l16 15m54-15L69 39','none',gold,5)],
+    sa:['salade',path('M26 79Q-2 68 13 49Q0 21 27 26Q33 4 52 18Q76 4 80 32Q102 34 86 57Q94 77 63 84Z',green)+
+      path('M49 83Q14 65 30 50Q26 32 42 37Q54 18 68 42Q85 49 66 73Z','#c6ed74')+path('M15 54Q40 52 52 85Q55 60 87 53Q79 94 52 86Q21 93 15 54Z',green)],
+    se:['semaine',box(7,22,86,62,8,white)+box(7,18,86,21,6,red)+path('M26 12v15m48-15v15','none',ink,5)+
+      repeat(7,i=>box(13+i*11,47,8,28,3,i<5?blue:gold,'none'))],
+    sé:['sécateur',path('M44 50Q11 36 33 7Q28 29 55 37L61 47Z',grey)+
+      path('M41 47Q60 36 61 6Q89 29 55 53Z',white)+path('M44 66h12m-12-5h12')+
+      path('M57 44Q82 59 76 91L65 89Q65 63 48 52L35 90 22 86Q30 56 43 43Z',red)+dot(50,46,8,gold,ink)],
+    si:['sirène',path('M18 61Q3 11 42 9Q73 2 70 42L80 57Q55 77 18 61Z',red)+
+      path('M32 45H54V65Q65 78 78 68Q71 57 85 47Q89 61 83 65L96 63Q93 78 81 75Q42 109 30 67Z',teal)+
+      path('M32 50Q43 43 54 50V60H32Z',lilac)+dot(42,32,19,skin,ink)+face(42,34,9)+path('M21 32Q20 4 47 11Q69 11 63 32Q49 25 45 17Q35 31 21 32Z',red)+dot(60,17,5,gold)],
+    so:['soleil',repeat(12,i=>`<path transform="rotate(${i*30} 50 50)" d="M50 6V14" stroke="${orange}" stroke-width="6"/>`)+
+      dot(50,50,29,gold,ink)+face(50,49)+dot(30,55,4,pink)+dot(70,55,4,pink)],
+    su:['sucre',repeat(3,i=>`<g transform="translate(${[8,48,29][i]} ${i===2?9:45})">`+
+      path('M2 9 23 1 43 9V35L22 44 2 35Z',white)+path('M2 9 22 17 43 9 43 35 22 44V17','#cde4ff')+dot(9,24,1.7,grey)+dot(15,31,1.7,grey)+'</g>')],
+    la:['lapin',oval(34,32,12,27,white)+oval(66,32,12,27,white)+oval(34,30,6,18,pink,'none')+oval(66,30,6,18,pink,'none')+
+      oval(50,63,35,28,white)+eye(35,58)+eye(65,58)+oval(50,64,5,3,pink)+path('M50 68q-4 7-10 3m10-3q4 7 10 3')+dot(25,68,5,pink)+dot(75,68,5,pink)],
+    le:['leçon',box(7,16,86,63,4,brown)+box(12,21,76,53,2,'#307265')+path('M27 79l-6 12m52-12 6 12','none',brown,6)+
+      path('M18 37l5-4v20M30 43h10m-5-5v10M45 37l5-4v20M57 39h9m-9 7h9m6-9q10-9 10 1l-10 15h11','none',white,3)+box(22,68,22,5,2,white,'none')],
+    lé:['lézard',path('M37 60 28 45 18 47M38 66 29 78 35 85M54 55 48 39 40 38M58 62 68 73 65 82','none','#368f65',6)+
+      path('M67 45C53 63 31 43 15 62C-4 84 34 99 42 77Q20 88 23 73C36 65 61 84 79 51Z',green)+
+      oval(71,43,21,16,green)+dot(76,34,8,white,ink)+eye(78,34)+path('M78 48q4 4 12-1')+dot(38,61,3,gold)+dot(50,62,3,gold)],
+    li:['lit',box(9,29,10,57,4,brown)+box(82,46,10,40,4,brown)+box(19,52,63,22,3,white)+
+      box(21,40,26,12,6,cream)+box(44,49,38,23,4,blue)+path('M19 74h63','none',brown,6)],
+    lo:['vélo',wheel(23)+wheel(77)+path('M23 73 36 45 50 73 23 73M50 73 67 44H36M77 73 63 28 76 25M36 45 31 34','none',red,5)+
+      path('M23 34h17M46 81l8-16','none',ink,5)],
+    lu:['lune',path('M66 10C18 0-5 72 46 88Q77 96 92 61C53 81 31 29 66 10Z',gold)+
+      path('M23 49q6 7 13 0m-5 12q5 5 10 0')+dot(22,59,4,pink)+sparkle(74,29,12,orange)+sparkle(58,44,5,lilac)],
+    ja:['jaguar',ear(23,26,gold)+ear(77,26,gold)+oval(50,53,36,35,gold)+oval(50,69,21,15,cream,'none')+
+      eye(35,51)+eye(65,51)+oval(50,61,6,4,ink)+path('M50 65v5q-5 5-9 0m9 0q5 5 9 0')+
+      [[24,43],[33,31],[51,38],[69,32],[77,43],[23,62],[77,62],[50,25]].map(([x,y])=>dot(x,y,4,brown,ink)).join('')],
+    je:['jeton',oval(50,55,41,34,lilac)+oval(50,47,41,34,red)+oval(50,47,30,24,white)+oval(50,47,23,18,red)+
+      path('M17 38l4 4m15-22 2 4m22-4-1 4m22 13-4 3M22 60l-3 3m24 9-1 4m25-8 3 4','none',white,6)+sparkle(50,47,12,gold)],
+    jé:['Jésus',oval(50,24,28,18,gold,orange)+path('M23 90 76 54M77 90 24 54','none',brown,8)+
+      oval(50,56,30,23,white)+dot(49,38,19,skin,ink)+path('M37 39q4 4 8 0m8 0q4 4 8 0')+smile(49,45)+
+      path('M9 58Q50 68 91 58L78 80H22Z','#db985c')+path('M13 57l8-5 8 10 5-4 7 6m17-1 7-5 8 2 5-7 9 2','none',gold,5)],
+    ji:['tajine',path('M7 68H93L80 85H20Z',brown)+path('M10 65Q39 44 43 15H57Q61 44 90 65Z','#f78e49')+
+      box(39,10,22,10,4,brown)+path('M29 52h42M39 37h22M19 75h62','none',gold,4)+path('M32 52l9-13 9 13 9-13 9 13','none',teal,3)],
+    jo:['banjo',dot(33,66,26,brown,ink)+dot(33,66,21,white,ink)+path('M40 50 76 9 90 22 49 59Z',brown)+
+      path('M67 13 84 30M75 5l19 18M22 69l10 10M32 73 83 16','none',ink,3)],
+    ju:['jupe',path('M30 19H70L91 79Q50 94 9 79Z',lilac)+path('M37 30 27 84m35-54 10 54M50 29v58')+box(29,13,42,15,3,pink)+
+      path('M15 71Q50 84 85 71','none',white,5)],
+    fa:['farine',path('M25 29 20 9Q50 19 80 9L75 29Q89 61 84 87Q50 92 16 87Q11 61 25 29Z',cream)+
+      box(22,21,56,10,4,red)+dot(50,58,21,white,orange)+path('M50 73V43m0 22-10-8m10 1 10-8M50 55l-8-7','none','#dfa13f',5)],
+    fe:['fenêtre',box(16,12,68,76,3,cream)+box(22,18,56,64,1,blue)+path('M50 17v66M21 49h58','none',cream,5)+
+      path('M29 37l10-10m21 44 9-9','none',white,4)+box(9,84,82,8,2,brown)],
+    fé:['fée',oval(26,53,19,13,blue)+oval(74,53,19,13,blue)+oval(30,68,15,8,lilac)+oval(70,68,15,8,lilac)+
+      path('M41 78v13m18-13v13M38 52 21 65m41-13 16-11','none',skin,6)+path('M45 41 26 81H74L55 41Z',pink)+
+      dot(50,29,19,skin,ink)+dot(50,10,8,gold,ink)+path('M30 29Q30 8 50 10Q70 8 70 29L53 19Z',gold)+face(50,30,8)+path('M73 53 86 23')+sparkle(86,21,10,gold)],
+    fi:['fil',path('M30 67C39 100 96 94 88 71Q82 57 73 77','none',red,4)+box(23,15,45,65,4,red)+
+      box(17,11,57,12,5,cream)+box(17,72,57,12,5,cream)+path('M25 34l41-6M25 43l41-6M25 51l41-6M25 60l41-6M25 69l41-6','none',pink,3)+path('M52 60 88 13','none',ink,3)],
+    fo:['forêt',repeat(3,i=>`<g transform="translate(${[24,76,50][i]} ${i===2?6:15})">`+
+      box(-5,50,10,25,2,brown)+path('M0 0 21 33 12 33 24 58H-24L-12 33H-21Z',i===2?green:teal)+'</g>')],
+    fu:['fumée',box(28,66,32,27,1,red)+box(23,59,42,12,2,brown)+
+      path('M41 56Q24 44 39 34C25 12 54 1 64 16Q84 7 87 27Q87 44 65 40Q51 38 49 56Z','#d4d7e5')+path('M46 26q3-10 11-5','none',white,4)],
+    da:['dame',path('M33 63Q1 67 15 38Q8 9 49 8T85 39Q97 72 65 64Z',brown)+
+      path('M13 94Q14 71 50 71T87 94',lilac)+dot(50,49,29,skin,ink)+path('M19 47Q19 11 50 12Q81 13 81 47Q60 40 56 26Q47 43 19 47Z',brown)+
+      face(50,51)+dot(21,62,5,gold,ink)+dot(79,62,5,gold,ink)],
+    de:['demi',path('M47 29Q46 12 37 8','none',brown,5)+path('M46 23Q53 3 76 9Q71 28 46 23Z',green)+
+      path('M48 30Q17 15 13 47T33 89Q46 94 48 87Z',cream,red,5)+oval(40,56,3,6,brown,'none')+
+      path('M56 30Q87 15 91 47T71 89Q58 94 56 87Z','none',grey,2).replace('<path','<path stroke-dasharray="5 6"')],
+    dé:['dé',box(14,14,72,72,14,red)+box(15,14,70,65,13,white)+
+      dot(32,31,6)+dot(68,31,6)+dot(50,47,6)+dot(32,63,6)+dot(68,63,6)],
+    di:['dinosaure',path('M21 52 27 37 36 45 45 33 51 41 51 27 62 30 69 55 38 60Z',orange)+
+      path('M6 38Q24 57 39 44Q60 39 58 29C56 2 94 8 93 30Q93 42 74 42Q78 65 66 74V88H53V78H39V88H26V71Q5 62 6 38Z',green)+
+      eye(78,24)+path('M80 34q5 3 12-1')+dot(36,54,4,teal)+dot(46,62,3,teal)+dot(56,51,4,teal)],
+    do:['domino',box(26,7,48,86,8,ink)+box(27,7,46,82,7,cream)+path('M28 48h44')+
+      dot(40,20,5)+dot(60,20,5)+dot(40,36,5)+dot(60,36,5)+dot(50,68,6)],
+    du:['dune',dot(68,26,17,gold,orange)+path('M4 74Q23 50 47 35Q55 29 96 63V82H4Z',gold)+
+      path('M4 81Q49 62 47 35Q58 60 95 63V82Z',orange)+path('M5 83Q52 51 95 83Z','#ffe4a0')+path('M18 59V29m-7 5 7 5 7-8','none',green,5)]
+  };
+
+  function picture(key) {
+    return `<svg class="picture" viewBox="0 0 100 100" aria-hidden="true" stroke="${ink}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+      ${oval(50,90,35,5,'#9379ca26','none')}
+      ${sparkle(0,27,6,gold)+sparkle(96,8,5,lilac)+sparkle(102,72,4,gold)}
+      ${cards[key][1]}</svg>`;
+  }
+
+  function syllable(key) {
+    return `<span class="r">${key[0]}</span><span class="b">${key[1]}</span>`;
+  }
+
+  function word(key) {
+    return cards[key][0];
+  }
+
+  function illustratedWord(key, highlight) {
+    const name = word(key);
+    const label = highlight ? name.replace(new RegExp(key,'i'), match =>
+      `<mark>${syllable(match)}</mark>`) : name;
+    return picture(key) + `<div class="word">${label}</div>`;
+  }
+
+  // Voix française. Une seule phrase pour garder les pauses, même sur mobile.
+  const synth = window.speechSynthesis;
+  const selector = $('voices');
+  let voice;
+  function loadVoices() {
+    const french = synth.getVoices().filter(v => /^fr\b/i.test(v.lang.replace('_','-')));
+    let saved = selector.value;
+    try {
+      saved ||= localStorage.getItem('lire-syllabes-voix') || localStorage.getItem('lire-nombres-voix');
+    } catch {}
+    voice = french.find(v => v.name === saved) ||
+      french.find(v => /audrey|aurélie|thomas|google français/i.test(v.name)) ||
+      french.find(v => v.lang === 'fr-FR') || french[0];
+    selector.replaceChildren(...french.map(v => {
+      const name = v.name.split(' (')[0];
+      return new Option(v.lang === 'fr-FR' ? name : name+' · '+v.lang, v.name);
+    }));
+    if (voice) selector.value = voice.name;
+    else selector.add(new Option('Français', ''));
+    selector.onchange = () => {
+      voice = french.find(v => v.name === selector.value);
+      try { localStorage.setItem('lire-syllabes-voix', selector.value); } catch {}
+      speak('Bonjour ! On joue ensemble ?');
+    };
+  }
+  if (synth) {
+    loadVoices();
+    synth.addEventListener('voiceschanged',loadVoices);
+  } else {
+    $('voice').hidden = true;
+    $('warning').hidden = false;
+  }
+
+  let pendingReading;
+  function stopReading() {
+    clearTimeout(pendingReading);
+    synth?.cancel();
+  }
+
+  function speak(text) {
+    if (!synth) return;
+    stopReading();
+    const phrase = new SpeechSynthesisUtterance(text);
+    phrase.lang = voice?.lang || 'fr-FR';
+    if (voice) phrase.voice = voice;
+    phrase.rate = 0.82;
+    phrase.onerror = e => {
+      if (!['canceled','interrupted'].includes(e.error)) $('warning').hidden = false;
+    };
+    phrase.onstart = () => { $('warning').hidden = true; };
+    synth.speak(phrase);
+  }
+
+  // Des homophones courants évitent que certaines voix épellent les lettres.
+  const sounds = {
+    ra:'rat', re:'reuh', ri:'riz', ro:'rot', ru:'rue',
+    pa:'pas', pe:'peu', pi:'pie', po:'pot', to:'tôt',
+    mo:'mot', mu:'mue', ni:'nid', no:'nos',
+    se:'ce', so:'saut', li:'lit', ji:"j’y", ju:'jus',
+    fe:'feu', fi:'fit', fo:'faux', fu:'fut', di:'dit', do:'dos'
+  };
+  function read(key, withVowel=false) {
+    const vowel = key[1] === 'e' ? 'euh' : key[1];
+    speak((withVowel ? vowel + '… ' : '') + (sounds[key] || key) + ', comme dans ' + word(key) + '.');
+  }
+
+  // Composition et tableau partagent la même sélection.
+  let selection = 'ra';
+  let mode = 'learn';
+  const allKeys = consonants.flatMap(c => vowels.map(v => c+v));
+
+  function button(label, action, className) {
+    const el = document.createElement('button');
+    el.className = className;
+    el.textContent = label;
+    el.onclick = action;
+    return el;
+  }
+
+  function pop(el) {
+    el.classList.remove('pop');
+    void el.offsetWidth;
+    el.classList.add('pop');
+  }
+
+  function select(key, withVowel=false) {
+    selection = key;
+    render();
+    pop(key.length === 2 ? $('example') : $('first'));
+    if (key.length === 2) read(key,withVowel);
+    else stopReading();
+  }
+
+  function type(letter) {
+    if (consonants.includes(letter)) select(letter);
+    else if (selection) select(selection[0]+letter,true);
+  }
+
+  for (const c of consonants) $('consonants').append(button(c,()=>type(c),''));
+  for (const v of vowels) $('vowels').append(button(v,()=>type(v),''));
+  const board = $('board');
+  function heading(letter,color) {
+    const el = document.createElement('span');
+    el.className = 'head '+color;
+    el.textContent = letter;
+    board.append(el);
+  }
+  board.append(document.createElement('span'));
+  for (const v of vowels) heading(v,'b');
+  for (const c of consonants) {
+    heading(c,'r');
+    for (const v of vowels) {
+      board.append(button(c+v,()=>{
+        select(c+v);
+        if ($('stage').getBoundingClientRect().top < 0) {
+          $('stage').scrollIntoView({block:'center'});
+        }
+      },'cell'));
+    }
+  }
+
+  function render() {
+    const [c,v] = selection;
+    $('first').textContent = c || '';
+    $('last').textContent = v || '';
+    $('hint').hidden = !!v;
+    $('hint').textContent = c ? 'Choisis une voyelle bleue' : 'Choisis une consonne rouge';
+    $('link').hidden = $('example').hidden = !v;
+    $('example').innerHTML = v ? illustratedWord(selection,true) : '';
+    $('replay').disabled = !v || !synth;
+    $('erase').disabled = !c;
+    for (const el of document.querySelectorAll('.pad button')) {
+      el.setAttribute('aria-pressed',selection.includes(el.textContent));
+    }
+    for (const el of $('vowels').children) el.disabled = !c;
+    for (const el of board.querySelectorAll('.head')) {
+      el.classList.toggle('on',selection.includes(el.textContent));
+    }
+    for (const el of board.querySelectorAll('.cell')) {
+      const key = el.textContent;
+      el.classList.toggle('row', key[0] === c);
+      el.classList.toggle('col', key[1] === v);
+      el.setAttribute('aria-pressed',key === selection);
+    }
+  }
+  $('erase').onclick = () => select('');
+  $('replay').onclick = () => read(selection);
+  document.addEventListener('keydown',e => {
+    if (mode !== 'learn' || e.target === selector || e.ctrlKey || e.metaKey || e.altKey) return;
+    const letter = e.key.toLowerCase();
+    if (consonants.includes(letter) || vowels.includes(letter)) type(letter);
+    else if (['Backspace','Delete','Escape'].includes(e.key)) select('');
+    else return;
+    e.preventDefault();
+  });
+
+  // Deux défis de cinq questions. L'enfant choisit quand passer à la suite.
+  const rounds = 5;
+  let score, target, solved;
+  let deck = [];
+
+  function shuffle(items) {
+    const list = [...items];
+    for (let i=list.length-1;i>0;i--) {
+      const j = Math.floor(Math.random()*(i+1));
+      [list[i],list[j]] = [list[j],list[i]];
+    }
+    return list;
+  }
+
+  function progress() {
+    $('stars').innerHTML = repeat(rounds,i =>
+      `<svg class="icon ${i<score?'won':''}" aria-hidden="true"><use href="#star"/></svg>`);
+    $('stars').setAttribute('role','img');
+    $('stars').setAttribute('aria-label',score+' étoiles sur '+rounds);
+    if (score) pop($('stars').children[score-1]);
+  }
+
+  function question() {
+    stopReading();
+    if (score === rounds) score = 0;
+    solved = false;
+    if (!deck.length) deck = shuffle(allKeys);
+    target = deck.pop();
+    const findWord = mode === 'word';
+    progress();
+    $('instruction').textContent = findWord ? 'Quel mot contient cette syllabe ?' : 'Quelle syllabe se cache dans ce mot ?';
+    $('prompt').hidden = !findWord;
+    $('prompt').innerHTML = findWord ? syllable(target) : '';
+    $('image').hidden = findWord;
+    $('image').innerHTML = findWord ? '' : picture(target);
+    $('image').setAttribute('role','img');
+    $('image').setAttribute('aria-label',word(target));
+    $('listen').hidden = findWord || !synth;
+    $('message').textContent = '';
+    $('message').className = '';
+    $('next').hidden = true;
+
+    // Un seul choix possible, y compris pour les mots contenant plusieurs syllabes du tableau.
+    const options = shuffle(allKeys).filter(key =>
+      !word(key).toLowerCase().includes(target) && !word(target).toLowerCase().includes(key));
+    const sameStart = options.find(key => key[0] === target[0]);
+    const sameEnd = options.find(key => key[1] === target[1]);
+    $('answers').replaceChildren();
+    for (const key of shuffle([target,sameStart,sameEnd])) {
+      const choice = button(key,()=>answer(choice,key),'choice');
+      if (findWord) choice.innerHTML = illustratedWord(key,false);
+      $('answers').append(choice);
+    }
+  }
+
+  function answer(choice,key) {
+    if (solved) return;
+    if (key !== target) {
+      choice.classList.add('wrong');
+      choice.disabled = true;
+      $('message').textContent = 'Essaie encore !';
+      return;
+    }
+    solved = true;
+    score++;
+    stopReading();
+    for (const el of $('answers').children) el.disabled = true;
+    choice.classList.add('right');
+    if (mode === 'word') choice.innerHTML = illustratedWord(key,true);
+    else choice.innerHTML = `<span>${syllable(key)}</span>`;
+    pop(choice);
+    progress();
+    $('message').className = 'success';
+    $('message').textContent = (score === rounds ? '5 étoiles ! ' : 'Bravo ! ') + key + ' comme dans ' + word(key);
+    $('next').textContent = score === rounds ? 'Rejouer ↻' : 'Continuer →';
+    $('next').hidden = false;
+    $('next').focus({preventScroll:true});
+    const duration = celebrate();
+    pendingReading = setTimeout(() => read(key), duration * 1000);
+  }
+
+  let audio;
+  function celebrate() {
+    const colors = [pink,blue,lilac,gold,green,orange];
+    for (let i=0;i<42;i++) {
+      const bit = document.createElement('i');
+      bit.className = 'confetti';
+      bit.style.left = Math.random()*100+'%';
+      bit.style.background = colors[i%colors.length];
+      bit.style.animationDelay = Math.random()*.45+'s';
+      $('quiz').append(bit);
+      setTimeout(()=>bit.remove(),2200);
+    }
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return 0;
+    try { audio ||= new Audio(); } catch { return 0; }
+    if (audio.state === 'suspended') audio.resume();
+    const notes = score === rounds ? [523,659,784,1047,1319,1568] : [523,659,784,1047];
+    const interval = .11, noteDuration = .5;
+    notes.forEach((frequency,i)=>{
+      const tone = audio.createOscillator();
+      const gain = audio.createGain();
+      const start = audio.currentTime + i*interval;
+      tone.frequency.value = frequency;
+      gain.gain.setValueAtTime(0,start);
+      gain.gain.linearRampToValueAtTime(.13,start+.02);
+      gain.gain.exponentialRampToValueAtTime(.0001,start+.48);
+      tone.connect(gain).connect(audio.destination);
+      tone.start(start);
+      tone.stop(start+noteDuration);
+    });
+    return (notes.length-1)*interval + noteDuration;
+  }
+
+  $('listen').onclick = () => speak(word(target));
+  $('next').onclick = () => {
+    question();
+    $('answers').firstChild.focus({preventScroll:true});
+  };
+  const games = document.querySelectorAll('nav button');
+  for (const game of games) {
+    game.onclick = () => {
+      if (game.dataset.mode === mode) return;
+      mode = game.dataset.mode;
+      stopReading();
+      for (const other of games) other.setAttribute('aria-pressed',game === other);
+      $('learn').hidden = mode !== 'learn';
+      $('quiz').hidden = mode === 'learn';
+      for (const bit of document.querySelectorAll('.confetti')) bit.remove();
+      if (mode !== 'learn') {
+        score = 0;
+        deck = [];
+        question();
+      }
+    };
+  }
+  render();
+})();
+</script>
+</body>
+</html>

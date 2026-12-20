@@ -28,7 +28,7 @@ body {
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
-main { max-width: 880px; margin: 0 auto; display: grid; gap: 28px; }
+main { max-width: 1020px; margin: 0 auto; display: grid; gap: 28px; }
 h1 { margin: 0; font-weight: 600; font-size: clamp(28px, 5vw, 42px); text-align: center; text-wrap: balance; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
 .card {
@@ -75,6 +75,21 @@ h1 { margin: 0; font-weight: 600; font-size: clamp(28px, 5vw, 42px); text-align:
       </svg>
       <h2>Lire les nombres</h2>
       <p>Les <span class="r">dizaines</span> et les <span class="b">unités</span>, de 0 à 99</p>
+    </a>
+    <a class="card" href="syllabes.html">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <g transform="rotate(-8 54 100)">
+          <rect x="10" y="46" width="86" height="112" rx="20" fill="var(--red-soft)" stroke="var(--red)" stroke-width="6"/>
+          <text x="53" y="129" font-size="110" text-anchor="middle" fill="var(--red)">r</text>
+        </g>
+        <g transform="rotate(8 146 100)">
+          <rect x="104" y="46" width="86" height="112" rx="20" fill="var(--blue-soft)" stroke="var(--blue)" stroke-width="6"/>
+          <text x="147" y="126" font-size="100" text-anchor="middle" fill="var(--blue)">a</text>
+        </g>
+        <path d="M100 31V13m-14 19-8-12m36 12 8-12" stroke="#ffb625" stroke-width="6" stroke-linecap="round"/>
+      </svg>
+      <h2>Lire les syllabes</h2>
+      <p>Trois jeux avec les <span class="r">consonnes</span> et les <span class="b">voyelles</span></p>
     </a>
   </div>
 </main>
